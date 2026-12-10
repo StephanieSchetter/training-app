@@ -3,6 +3,7 @@ import { MAX_RUN_KM, mmss, repSeconds } from './engine/running';
 import { readinessSuggestion } from './engine/running';
 import type { SessionType } from './engine/schedule';
 import type { Program, RunAdjust, RunType, Speeds } from './store';
+import { deloadWeekOf } from './store';
 
 /** What an accepted readiness suggestion does to today's run. Empty when nothing changes. */
 export function runAdjustFor(score: number, type: RunType): RunAdjust {
@@ -35,7 +36,7 @@ export function buildRun(program: Program, week: number, type: RunType, speeds?:
   const w = structuredClone(base);
   // An accepted easy-pace change replaces the plan's easy speed (the deload week never goes above the plan).
   if (speeds?.easy !== undefined) {
-    const easy = week === 8 ? Math.min(base.easy.speed, speeds.easy) : speeds.easy;
+    const easy = week === deloadWeekOf(program) ? Math.min(base.easy.speed, speeds.easy) : speeds.easy;
     w.easy.speed = easy;
     if ('easyKm' in w.threshold) w.threshold.speed = easy;
   }

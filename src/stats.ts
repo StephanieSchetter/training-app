@@ -3,12 +3,11 @@ import { easyRows, EasyRow, runActivity } from './coach';
 import { easyPaceAdvice } from './engine/coach';
 import { addDays } from './engine/schedule';
 import { stageNames } from './plan';
-import { AppState, currentSpeeds, RunLog } from './store';
+import { AppState, currentSpeeds, deloadWeekOf, RunLog } from './store';
 
 export interface Point { x: string; y: number; note?: string; /** Start a new line segment here. */ gap?: boolean }
 export interface Series { name: string; points: Point[] }
 
-const DELOAD_WEEK = 8;
 /** Estimated max from one set: weight x (1 + reps / 30). */
 export const estMax = (kg: number, reps: number) => kg * (1 + reps / 30);
 const round1 = (n: number) => Math.round(n * 10) / 10;
@@ -18,7 +17,7 @@ interface TopSet { date: string; gymId: string; weight: number | null; reps: num
 /** One row per real session that included the lift: its top set, plus total reps. Ramp-ups, deloads and practice excluded. */
 function topSets(state: AppState, exId: string): TopSet[] {
   return state.sessions
-    .filter(s => !s.practice && s.week !== DELOAD_WEEK)
+    .filter(s => !s.practice && s.week !== deloadWeekOf(state.program))
     .sort((a, b) => a.startedAt - b.startedAt)
     .flatMap(s => {
       const sets = state.sets.filter(x => x.sessionId === s.id && x.exId === exId && !x.rampUp && !x.extra);

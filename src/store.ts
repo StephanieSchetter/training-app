@@ -43,8 +43,14 @@ export interface ProgramItem {
   /** Weight to pre-fill the first time this lift is done (otherwise week 1 is "find your load"). */
   startWeight?: number;
 }
+/** The block's deload week, or null when it has none. */
+export const deloadWeekOf = (p: { deloadWeek?: number | null } | null | undefined) => (p?.deloadWeek === undefined ? 8 : p.deloadWeek);
+
 export interface Program {
   block: number; start: string; weeks: number;
+  /** The lighter week of the block. Leave out for week 8; null means none (10 Dec 2026: block 1's was swapped for a
+   *  normal week, because a forced week off had already done its job). */
+  deloadWeek?: number | null;
   rirByWeek: Record<string, string>; weekNotes: Record<string, string>;
   warmup: { name: string; dose: string; how: string }[];
   /** Evening mobility routine. physio = prescribed by the physio, done first. */

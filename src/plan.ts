@@ -5,7 +5,7 @@ import {
   backExtensionGoWeighted, deloadSetCount, rampSets, dipsGoWeighted, lateralBendStageUp, legRaiseLevelUp, LiftCtx, NORDIC_LEVELS, nordicLevelUp, PastResult,
   parseRir, PULLUP_WEEKS, PULLUP_WEIGHTED, pullupsGoWeighted, reduceTenPercent, rptSets, SetTarget, sizedStep, suggestRpt, suggestStraight, usableHistory,
 } from './engine/progression';
-import { DROP, MOBILITY } from './store';
+import { deloadWeekOf, DROP, MOBILITY } from './store';
 import type { AppState, Exercise, Program, ProgramItem, Scheme, SessionLog, SetLog } from './store';
 
 export interface PlanItem {
@@ -90,10 +90,8 @@ export function autoSwaps(state: AppState, gymId: string, week: number): Record<
   return out;
 }
 
-const DELOAD_WEEK = 8;
-
 /** Working sets of one exercise in one session, grouped by set number. */
-function sessionResult(sets: SetLog[], session: SessionLog, worseBefore: boolean): PastResult | null {
+function sessionResult(sets: SetLog[], session: SessionLog, worseBefore: boolean, deloadWeek: number | null): PastResult | null {
   const work = sets.filter(s => !s.rampUp && !s.extra).sort((a, b) => a.setNo - b.setNo);
   if (!work.length) return null;
   const bySet = new Map<number, SetLog[]>();
@@ -104,7 +102,7 @@ function sessionResult(sets: SetLog[], session: SessionLog, worseBefore: boolean
     // each-leg lifts: both legs have to get there, so the lower side counts
     reps: [...bySet.values()].map(g => Math.min(...g.map(x => x.reps))),
     excused: !!(session.badDay || session.readinessAccepted || session.readiness?.accepted || worseBefore),
-    deload: session.week === DELOAD_WEEK,
+    deload: session.week === deloadWeek,
     topRir: work.filter(s => s.setNo === work[0].setNo).reduce<number | null>((low, s) => (s.rir === null || low === null ? null : Math.min(low, s.rir)), Infinity),
     weights: [...bySet.values()].map(g => g[0].weight ?? 0),
     rirs: [...bySet.values()].map(g => (g.some(x => x.rir == null) ? null : Math.min(...g.map(x => x.rir as number)))),
@@ -125,7 +123,7 @@ export function pastFor(state: AppState, exId: string, before: SessionLog): Past
     .filter(s => s.id !== before.id && s.startedAt < before.startedAt)
     .map(session => {
       const sets = state.sets.filter(x => x.sessionId === session.id && x.exId === exId);
-      const result = sessionResult(sets, session, worseBefore(session));
+      const result = sessionResult(sets, session, worseBefore(session), deloadWeekOf(state.program));
       return result ? { session, sets, result } : null;
     })
     .filter((x): x is Past => x !== null);
@@ -218,7 +216,7 @@ export function buildPlan(state: AppState, session: SessionLog): PlanItem[] {
   const program = state.program!;
   const gym: GymProfile = state.profiles.find(p => p.id === session.gymId)!;
   const week = session.week;
-  const deload = week === DELOAD_WEEK;
+  const deload = week === deloadWeekOf(program);
   const flare = flareWeek(state, week);
   const everyItem = Object.values(program.sessions).flatMap(s => s.items);
 
