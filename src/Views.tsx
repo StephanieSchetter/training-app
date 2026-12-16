@@ -7,16 +7,14 @@ import { DebriefCard } from './CoachCards';
 import { schemeText } from './Gym';
 import { ReadinessCard } from './Gym';
 import { applyDoubleUp, heavyBeforeIntervals, shiftFrom, travelOptions } from './engine/schedule';
-import { autoSwaps, buildPlan, leftOut } from './plan';
+import { autoSwaps, buildPlan, leftOut, leftOutWhy } from './plan';
 import { buildRun, runAdjustFor } from './runplan';
-import { AppState, currentSpeeds, gymForDate, MOBILITY, RunType, SessionLog, SHIFTS, today, update, VIEW_ONLY } from './store';
+import { AppState, currentSpeeds, gymForDate, MOBILITY, RunType, SessionLog, sessionName, sessionShort, SHIFTS, today, update, VIEW_ONLY } from './store';
 import { AppBar, Dock, Icon, Sheet } from './ui';
 
-export const NAMES: Record<string, string> = {
-  easy: 'Easy Run', intervals: 'Intervals', threshold: 'Threshold Run',
-  gymA: 'Gym A', gymB: 'Gym B', gymC: 'Gym C', gymD: 'Gym D',
-};
-const SHORT: Record<string, string> = { easy: 'Easy', intervals: 'Int', threshold: 'Thr', gymA: 'A', gymB: 'B', gymC: 'C', gymD: 'D' };
+/** Session names follow the program (block 2 renamed the gym days Lower 1, Upper 1, Lower 2, Upper 2). */
+export const NAMES = new Proxy({} as Record<string, string>, { get: (_t, k) => sessionName(String(k)) });
+const SHORT = new Proxy({} as Record<string, string>, { get: (_t, k) => sessionShort(String(k)) });
 const RIRS = ['0', '1', '2', '3', '4+'];
 
 export function niceDate(d: string, long = false) {
@@ -213,7 +211,7 @@ export function SessionView({ state, target, onBack, onStart, onStartRun }: {
             );
           })}
         </div>
-        {!logged && leftOut(state, session).length > 0 && <div className="card muted">Left out this week (back flare): {leftOut(state, session).join(', ')}.</div>}
+        {!logged && leftOut(state, session).length > 0 && <div className="card muted">Left out ({leftOutWhy(state, session)}): {leftOut(state, session).join(', ')}.</div>}
         {logged?.notes && <><h2>Note</h2><div className="card">{logged.notes}</div></>}
         {logged && <GarminCard state={state} date={logged.date} type="strength" startedAt={logged.startedAt} />}
 

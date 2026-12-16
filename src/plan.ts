@@ -76,11 +76,23 @@ export function leftOut(state: AppState, session: SessionLog): string[] {
   return state.program!.sessions[session.type].items.filter(i => session.swaps[i.ex] === DROP).map(i => state.program!.exercises[i.ex].name);
 }
 
+/** Why exercises are left out today, from the rule that dropped them (back flare, travel, first week back). */
+export function leftOutWhy(state: AppState, session: SessionLog): string {
+  const p = state.program!;
+  const whens = [session.gymId, `week:${session.week}`, 'back-flare'];
+  const dropped = p.sessions[session.type].items.filter(i => session.swaps[i.ex] === DROP).map(i => i.ex);
+  const labels = [...new Set(dropped.map(ex => p.swaps.find(s => s.from === ex && s.to === DROP && whens.includes(s.when))?.label).filter(Boolean))];
+  return labels.length ? labels.join('; ') : 'Left out today';
+}
+
 /** Swaps that apply without Brad choosing them: FIFO equipment, a back flare this week, block pulls after a sore knee. */
 export function autoSwaps(state: AppState, gymId: string, week: number): Record<string, string> {
   const out: Record<string, string> = {};
   const add = (when: string) => { for (const sw of state.program!.swaps) if (sw.when === when) out[sw.from] = sw.to; };
-  if (gymId === 'fifo') add('fifo');
+  // Each gym's own swaps: FIFO equipment, and the band and bodyweight version of every session when travelling
+  // (16 Dec 2026). Then any swaps for this week of the block (block 2 week 1: no deadlift while the back settles).
+  add(gymId);
+  add(`week:${week}`);
   const deadliftSince = (t: number) => state.sessions.some(s => !s.practice && s.startedAt > t && state.sets.some(x => x.sessionId === s.id && (x.plannedExId === 'deadlift')));
   for (const t of state.tempSwaps) {
     if (t.kind === 'block-pull' && !deadliftSince(t.createdAt)) add('knee-after-deadlift');
@@ -221,6 +233,7 @@ export function buildPlan(state: AppState, session: SessionLog): PlanItem[] {
   const everyItem = Object.values(program.sessions).flatMap(s => s.items);
 
   let mainLiftsSoFar = 0;
+  let rampedSoFar = 0;
   return program.sessions[session.type].items.filter(item => session.swaps[item.ex] !== DROP).map(item => {
     const ex = session.swaps[item.ex] ?? item.ex;
     const swapped = ex !== item.ex;
@@ -393,7 +406,15 @@ export function buildPlan(state: AppState, session: SessionLog): PlanItem[] {
       }
       case 'straight': case 'fixed': case 'log': {
         const r: [number, number] = scheme.t === 'straight' ? scheme.range : [scheme.reps, scheme.reps];
-        if (scheme.t === 'log' || equip === 'bodyweight') {
+        if (scheme.t === 'straight' && equip === 'bodyweight' && !item.warmup) {
+          // Band and bodyweight moves (travel, 16 Dec 2026): one more rep on each set than last time, up to the top
+          // of the range. Every set at the top last time: a heavier band (or slower lowering), back to the bottom.
+          const last = past.at(-1);
+          const topped = !!last && last.result.reps.length >= scheme.sets && last.result.reps.every(x => x >= r[1]);
+          const aims = topped ? Array(scheme.sets).fill(r[0]) : moreReps(last, scheme.sets, r);
+          targets = aims.map(reps => ({ weight: null, reps }));
+          reason = topped ? `Every set reached ${r[1]} last time: use a heavier band or add load, and start again at ${r[0]}` : aims.some(x => x > r[0]) ? 'One more rep on each set' : '';
+        } else if (scheme.t === 'log' || equip === 'bodyweight') {
           targets = Array.from({ length: scheme.sets }, () => ({ weight: null, reps: r[0] }));
           reason = '';
         } else {
@@ -421,9 +442,17 @@ export function buildPlan(state: AppState, session: SessionLog): PlanItem[] {
           repsLabel = sc.map(String);
           title = 'Pull-up (weighted)';
         } else {
-          const row = PULLUP_WEEKS[week];
-          targets = Array.from({ length: row.sets }, () => ({ weight: null, reps: row.reps[0] }));
-          repsLabel = targets.map(() => range(row.reps) + (row.note ? ` ${row.note}` : ''));
+          const row = program.block === 1 ? PULLUP_WEEKS[week] : undefined;
+          if (row) {
+            targets = Array.from({ length: row.sets }, () => ({ weight: null, reps: row.reps[0] }));
+            repsLabel = targets.map(() => range(row.reps) + (row.note ? ` ${row.note}` : ''));
+          } else {
+            // After block 1's weekly table: 3 sets, one more rep on each than last time, until 3 × 8 makes them weighted.
+            const pr: [number, number] = [4, 8];
+            const aims = moreReps(bw.at(-1), 3, pr);
+            targets = aims.map(reps => ({ weight: null, reps }));
+            repsLabel = aims.map(x => aimLabel(x, pr));
+          }
         }
         break;
       }
@@ -557,6 +586,22 @@ export function buildPlan(state: AppState, session: SessionLog): PlanItem[] {
       reason = `10% lighter after your ${reduction.because} check-in`;
     }
 
+    // Back after time away (block 2): weighted lifts start 10% under the last weights logged, at the scheme's own reps,
+    // so the first week back is comfortably inside what was done before the break.
+    // (Weights from the result, which carries machine weights across gyms.)
+    const lastWeights = (past.at(-1)?.result.weights ?? []).filter(w => w > 0);
+    if (!reduction && program.reentryWeeks?.includes(week) && lastWeights.length && targets[0]?.weight != null && equip !== 'added') {
+      const c = ctx();
+      const top = reduceTenPercent(roundNearest(lastWeights[0], equip, gym, ex), c);
+      if (scheme.t === 'rpt') { targets = rptSets(top, scheme.reps, scheme.reps[0], c); repsLabel = scheme.reps.map(String); }
+      else {
+        const r0 = scheme.t === 'straight' ? scheme.range[0] : 'reps' in scheme ? scheme.reps : targets[0].reps;
+        targets = targets.map((t, i) => ({ weight: reduceTenPercent(roundNearest(lastWeights[i] ?? lastWeights[0], equip, gym, ex), c), reps: r0 }));
+        repsLabel = targets.map(() => (scheme.t === 'straight' ? range(scheme.range) : String(r0)));
+      }
+      reason = 'First week back: 10% under your last weights, stopping well short of failure';
+    }
+
     // Accepted readiness adjustment (8.1): 25–49 drops one set from main lifts; 50–74 and 25–49 add 1 RIR.
     const isMainLift = item.scheme.t === 'rpt';
     const ready = session.readiness?.accepted ? session.readiness.score : null;
@@ -575,9 +620,12 @@ export function buildPlan(state: AppState, session: SessionLog): PlanItem[] {
     const isMain = item.scheme.t === 'rpt';
     const top = targets[0]?.weight ?? null;
     // Every weighted lift gets ramp-up sets; not warm-up items, kettlebells or weight hung on a bodyweight move.
-    const rampable = usesWeight && top !== null && !item.warmup && equip !== 'kettlebell' && equip !== 'added';
+    const rampable = usesWeight && top !== null && !item.warmup && equip !== 'kettlebell' && equip !== 'added'
+      // Block 2 (16 Dec 2026): warm-up sets on the first lifts only, to keep the session near an hour.
+      && (program.rampLimit === undefined || rampedSoFar < program.rampLimit);
     const ramp = !rampable ? [] : rampSets(top, isMain ? (mainLiftsSoFar === 0 ? 'first' : 'main') : 'other', ctx());
     if (isMain && usesWeight) mainLiftsSoFar++;
+    if (ramp.length) rampedSoFar++;
     return {
       plannedEx: item.ex, ex, info, title, scheme: shown ?? scheme, pair: item.pair, before: item.before,
       swapLabel: swapped ? `Swapped from ${program.exercises[item.ex].name}` : undefined,

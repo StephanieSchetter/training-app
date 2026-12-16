@@ -1,9 +1,8 @@
 // Things the app works out by itself each day: missed sessions (spec 4.2) and the resting-HR pull-back alert (8.2).
 import { restingHrAlert } from './engine/running';
 import { addDays, catchUp } from './engine/schedule';
-import { currentSpeeds, getState, today, update } from './store';
+import { currentSpeeds, getState, sessionName, today, update } from './store';
 
-const NAMES: Record<string, string> = { easy: 'Easy Run', intervals: 'Intervals', threshold: 'Threshold Run', gymA: 'Gym A', gymB: 'Gym B', gymC: 'Gym C', gymD: 'Gym D' };
 const nice = (d: string) => new Date(d + 'T00:00:00').toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'short' });
 
 export function dailyChecks() {
@@ -41,7 +40,7 @@ export function dailyChecks() {
       s.schedule = catchUp(s.schedule, first.date, t, noTraining);
       const lands = s.schedule.find(x => x.idx === first.idx)!.date;
       if (!s.notices.some(n => n.id === id)) {
-        s.notices.push({ id, date: t, text: `${NAMES[first.type]} on ${nice(first.date)} wasn't logged, so the remaining sessions have moved later. It is now ${lands === t ? "today's session" : `on ${nice(lands)}`}.` });
+        s.notices.push({ id, date: t, text: `${sessionName(first.type)} on ${nice(first.date)} wasn't logged, so the remaining sessions have moved later. It is now ${lands === t ? "today's session" : `on ${nice(lands)}`}.` });
       }
     });
   }

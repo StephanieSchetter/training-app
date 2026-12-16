@@ -4,7 +4,7 @@ import { kettlebellOnly, nudge, roundNearest } from './engine/weights';
 import { NORDIC_LEVELS } from './engine/progression';
 import { readinessSuggestion } from './engine/running';
 import type { SessionType, Slot } from './engine/schedule';
-import { autoSwaps, blocks, buildPlan, lastSet, leftOut, pastFor, PlanItem, sidePlankAim, stageNames, Step, stepsFor } from './plan';
+import { autoSwaps, blocks, buildPlan, lastSet, leftOut, leftOutWhy, pastFor, PlanItem, sidePlankAim, stageNames, Step, stepsFor } from './plan';
 import { AppState, DROP, gymForDate, SessionLog, SetLog, today, uid, update, useStore, write } from './store';
 import { AppBar, clock, Dock, Elapsed, Icon, Segmented, Sheet, Stepper } from './ui';
 
@@ -162,7 +162,7 @@ export function GymSession({ sessionId }: { sessionId: string }) {
                 ))}
                 {dropped.map(name => (
                   <div className="line" key={name}>
-                    <div><div className="strike muted small">{name}</div><div>Left out this week (back flare)</div></div>
+                    <div><div className="strike muted small">{name}</div><div>{leftOutWhy(state, session)}</div></div>
                     <Icon name="minus" />
                   </div>
                 ))}

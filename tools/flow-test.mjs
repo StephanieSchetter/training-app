@@ -155,11 +155,11 @@ async function fresh(date, { catchUp = false, setup } = {}) {
   await a.click('Go lighter'); await a.click('Ease off');
   await a.click('Start Gym A');
   const fri = await a.text();
-  check('14: back-flare week, Friday leaves out kettlebell swings', /Kettlebell Swing[\s\S]{0,40}Left out this week/.test(fri) && !fri.split("TODAY'S EXERCISES")[1].includes('Kettlebell Swing'), fri.split('SWAPS AT THIS GYM')[1]);
+  check('14: back-flare week, Friday leaves out kettlebell swings', /Kettlebell Swing[\s\S]{0,40}Back-flare week/.test(fri) && !fri.split("TODAY'S EXERCISES")[1].includes('Kettlebell Swing'), fri.split('SWAPS AT THIS GYM')[1]);
   await a.click('Leave session');
   await a.click('Calendar'); await a.day(18); await a.click('Gym D');
   const sun = await a.text();
-  check('14: back-flare week, Sunday leaves out single-leg RDL and keeps the back extension pair', sun.includes('Left out this week (back flare): Single-Leg Romanian Deadlift') && !sun.split('THE PLAN')[1].split('Left out this week')[0].includes('Single-Leg Romanian') && sun.includes('45° Back Extension'), sun.split('THE PLAN')[1]);
+  check('14: back-flare week, Sunday leaves out single-leg RDL and keeps the back extension pair', sun.includes('Left out (Back-flare week): Single-Leg Romanian Deadlift') && !sun.split('THE PLAN')[1].split('Left out (')[0].includes('Single-Leg Romanian') && sun.includes('45° Back Extension'), sun.split('THE PLAN')[1]);
   await a.click('Back'); await a.day(22); await a.click('Gym C');
   const c = (await a.text()).replace(/\nWarm-up sets: [^\n]*/g, '');
   check('14: next Gym C has deadlift back at 3 x 8, 10% lighter (60 -> 55 kg), not swapped', /Conventional Deadlift[\s\S]{0,60}55 kg/.test(c) && c.includes('3 × 8') && !c.includes('Swapped from Conventional'), c.split('THE PLAN')[1]);

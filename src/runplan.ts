@@ -91,7 +91,9 @@ export function buildRun(program: Program, week: number, type: RunType, speeds?:
     easyRun(`${w.easy.min} min`, kmFor(w.easy.min, w.easy.speed), w.easy.speed, w.easy.strides, w.easy.min);
   } else if (type === 'intervals') {
     const iv = w.intervals;
-    if ('timeTrial' in iv) {
+    if ('easyMin' in iv) {
+      easyRun(`${iv.easyMin} min`, kmFor(iv.easyMin, w.easy.speed), w.easy.speed, iv.strides, iv.easyMin);
+    } else if ('timeTrial' in iv) {
       title = '5 km Time Trial';
       summary = 'Outdoors, flat. Log your time afterwards.';
       timeTrial = true;

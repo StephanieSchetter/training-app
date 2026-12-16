@@ -2,7 +2,7 @@
 import { get, set } from 'idb-keyval';
 import { useSyncExternalStore } from 'react';
 import type { Equip, GymProfile } from './engine/weights';
-import { applyDoubleUp, BLOCK1_ORDER, buildSchedule, Slot } from './engine/schedule';
+import { applyDoubleUp, BLOCK1_ORDER, buildSchedule, SessionType, Slot } from './engine/schedule';
 
 export type Scheme =
   | { t: 'rpt'; reps: number[] }
@@ -59,7 +59,16 @@ export interface Program {
   mobilityTarget?: [number, number];
   lateralBendStages?: string[];
   exercises: Record<string, Exercise>;
-  sessions: Record<string, { name: string; note?: string; items: ProgramItem[] }>;
+  /** short: the calendar label, e.g. "U1". */
+  sessions: Record<string, { name: string; short?: string; note?: string; items: ProgramItem[] }>;
+  /** The week's session order from the block start (block 2, Dec 2026: Lower 1, Upper 1, intervals, Lower 2, Upper 2,
+   *  threshold, easy). Left out: the standard order. */
+  order?: SessionType[];
+  /** Weeks back after time away (block 2: the return from the back spasm, New Zealand and South Africa): weighted lifts
+   *  start 10% under the last weights logged, at the scheme's own reps. */
+  reentryWeeks?: number[];
+  /** Only the first this-many weighted lifts of a session get warm-up sets (block 2: 2, to keep sessions near an hour). */
+  rampLimit?: number;
   /** scheme: how a swapped-in exercise with no place of its own in the program is done (e.g. leg curl for Nordics). */
   swaps: { when: string; from: string; to: string; label: string; scheme?: Scheme }[];
   legRaiseLevels: { level: number; name: string; sets: number; range: [number, number] }[];
@@ -71,7 +80,8 @@ export interface Program {
 export interface RunWeek {
   easy: { min: number; speed: number; strides?: boolean };
   /** easyAfterMin: easy running at the week's easy speed between the main set and the cool-down. */
-  intervals: { reps: number; km: number; recMin: number; note?: string; easyAfterMin?: number } | { timeTrial: true };
+  /** easyMin: an easy run in the intervals slot (block 2's first weeks back: easy running only). */
+  intervals: { reps: number; km: number; recMin: number; note?: string; easyAfterMin?: number } | { timeTrial: true } | { easyMin: number; strides?: boolean };
   threshold: { reps: number; min: number; recMin?: number; easyAfterMin?: number } | { easyKm: number; speed: number; strides?: boolean };
 }
 export interface RunningPlan {
@@ -232,12 +242,16 @@ const KEY = 'training-app-state-v1';
 let state: AppState;
 const listeners = new Set<() => void>();
 
+/** Away with no gym (16 Dec 2026): every session swaps to its band and bodyweight version (program swaps 'travel'). */
+export const TRAVEL_PROFILE: GymProfile = { id: 'travel', name: 'Travel', dumbbellStep: 2, smallestPlate: null, kettlebells: [], machineSteps: {} };
+
 function fresh(): AppState {
   return {
     program: null,
     profiles: [
       { id: 'adelaide', name: 'Adelaide', dumbbellStep: 2.5, smallestPlate: null, kettlebells: [], machineSteps: {} },
       { id: 'fifo', name: 'FIFO', dumbbellStep: 2, smallestPlate: null, kettlebells: [], machineSteps: {} },
+      TRAVEL_PROFILE,
     ],
     stints: [], days: {}, schedule: [], sessions: [], sets: [], restOverrides: {}, activeSessionId: null,
     runs: [], speeds: null, alerts: [], activeRunId: null,
@@ -268,24 +282,36 @@ export function loadProgram(s: AppState, p: Program) {
   s.program = tidyProgram(p);
   s.stints = p.stints;
   s.days = { ...p.days };
-  let sched = buildSchedule(p.start, p.weeks, p.block === 1 ? BLOCK1_ORDER : undefined);
+  let sched = buildSchedule(p.start, p.weeks, p.order ?? (p.block === 1 ? BLOCK1_ORDER : undefined), (p.block - 1) * 1000);
   for (const d of p.doubleUps) sched = applyDoubleUp(sched, d);
-  s.schedule = sched;
+  // A new block keeps the earlier blocks' finished slots, so past days still show in the calendar (16 Dec 2026).
+  const base = (p.block - 1) * 1000;
+  s.schedule = [...s.schedule.filter(x => x.idx < base && (x.done || x.skipped)), ...sched];
 }
 
 export async function initStore() {
   // Spread over a fresh state so data saved by an older version of the app gains any new fields.
   state = { ...fresh(), ...((await get(KEY)) ?? {}) };
   if (state.program) tidyProgram(state.program);
+  if (!state.profiles.some(p => p.id === 'travel')) state = { ...state, profiles: [...state.profiles, TRAVEL_PROFILE] };
   if (!state.program && import.meta.env.DEV && new URLSearchParams(location.search).has('local')) {
     // Development only: the program file is not shipped with the app's code.
-    const local = Object.values(import.meta.glob('../seed/*.json', { eager: true }))[0] as { default: Program } | undefined;
+    // ?local&seed=block2 picks a particular file (16 Dec 2026); otherwise the first one.
+    const files = import.meta.glob('../seed/*.json', { eager: true }) as Record<string, { default: Program }>;
+    const pick = new URLSearchParams(location.search).get('seed');
+    const local = (pick ? Object.entries(files).find(([k]) => k.endsWith(`/${pick}.json`))?.[1] : undefined) ?? Object.values(files)[0];
     if (local) update(s => loadProgram(s, local.default));
   }
   navigator.storage?.persist?.();
 }
 
 export const getState = () => state;
+
+const BASE_NAMES: Record<string, string> = { easy: 'Easy Run', intervals: 'Intervals', threshold: 'Threshold Run', gymA: 'Gym A', gymB: 'Gym B', gymC: 'Gym C', gymD: 'Gym D' };
+const BASE_SHORT: Record<string, string> = { easy: 'Easy', intervals: 'Int', threshold: 'Thr', gymA: 'A', gymB: 'B', gymC: 'C', gymD: 'D' };
+/** A session's name comes from the program (block 2: Lower 1, Upper 1, ...); runs keep their fixed names. */
+export const sessionName = (type: string) => state?.program?.sessions[type]?.name ?? BASE_NAMES[type] ?? type;
+export const sessionShort = (type: string) => state?.program?.sessions[type]?.short ?? BASE_SHORT[type] ?? type;
 
 export function update(fn: (s: AppState) => void) {
   const next = structuredClone(state);
@@ -321,5 +347,6 @@ export function today(): string {
 
 export function gymForDate(s: AppState, date: string): GymProfile {
   const stint = s.stints.find(t => date >= t.start && date <= t.end);
-  return s.profiles.find(p => p.id === (stint ? stint.gym : 'adelaide'))!;
+  const id = stint ? stint.gym : 'adelaide';
+  return s.profiles.find(p => p.id === id) ?? (id === 'travel' ? TRAVEL_PROFILE : s.profiles.find(p => p.id === 'adelaide')!);
 }

@@ -1,0 +1,117 @@
+// Block 2 (16 Dec 2026): upper/lower days, travel versions, weeks back after time away, fewer warm-up sets.
+import { describe, expect, it } from 'vitest';
+import { autoSwaps, buildPlan } from './plan';
+import { buildSchedule } from './engine/schedule';
+import { buildRun } from './runplan';
+import type { AppState, Program, SessionLog, SetLog } from './store';
+
+const gym = (id: string, step = 2.5) => ({ id, name: id, dumbbellStep: step, smallestPlate: 1.25, kettlebells: [], machineSteps: { leg_extension: 2.5 } });
+const st = (sets: number, a: number, b: number) => ({ t: 'straight' as const, sets, range: [a, b] as [number, number] });
+const program = {
+  block: 2, start: '2026-12-21', weeks: 12, deloadWeek: null, rampLimit: 2, reentryWeeks: [1, 5],
+  order: ['gymC', 'gymB', 'intervals', 'gymA', 'gymD', 'threshold', 'easy'],
+  rirByWeek: Object.fromEntries(Array.from({ length: 12 }, (_, i) => [String(i + 1), '2'])), weekNotes: {},
+  warmup: [], stretches: [], lateralBendStages: [], legRaiseLevels: [], stints: [], days: {}, doubleUps: [],
+  exercises: {
+    db_bench: { name: 'Flat Dumbbell Bench Press', equip: 'dumbbell' },
+    cs_row: { name: 'Chest-Supported Dumbbell Row', equip: 'dumbbell' },
+    pull_up: { name: 'Pull-Up', equip: 'bodyweight' },
+    db_shoulder_press: { name: 'Seated Dumbbell Shoulder Press', equip: 'dumbbell' },
+    leg_extension: { name: 'Leg Extension', equip: 'machine' },
+    deadlift: { name: 'Deadlift', equip: 'barbell_heavy' },
+    t_pushup: { name: 'Push-Up', equip: 'bodyweight' },
+    t_band_row: { name: 'Band Row', equip: 'bodyweight' },
+  },
+  sessions: {
+    gymC: { name: 'Lower 1', short: 'L1', items: [{ ex: 'deadlift', scheme: { t: 'rpt', reps: [6, 8, 10] } }, { ex: 'leg_extension', scheme: st(3, 10, 12) }] },
+    gymB: { name: 'Upper 1', short: 'U1', items: [
+      { ex: 'db_bench', scheme: { t: 'rpt', reps: [6, 8, 10] } }, { ex: 'cs_row', scheme: { t: 'rpt', reps: [8, 10, 12] } },
+      { ex: 'pull_up', scheme: { t: 'pullup' } }, { ex: 'db_shoulder_press', scheme: { t: 'rpt', reps: [6, 8, 10] } },
+    ] },
+  },
+  swaps: [
+    { when: 'week:1', from: 'deadlift', to: '__drop', label: 'First week back' },
+    { when: 'travel', from: 'db_bench', to: 't_pushup', label: 'Travel', scheme: st(3, 10, 20) },
+    { when: 'travel', from: 'cs_row', to: 't_band_row', label: 'Travel', scheme: st(3, 12, 20) },
+  ],
+} as unknown as Program;
+
+let n = 0;
+function state(history: { date: string; gymId: string; type: string; week: number; sets: [string, number | null, number][] }[]): AppState {
+  const sessions: SessionLog[] = [], sets: SetLog[] = [];
+  for (const h of history) {
+    const id = `s${++n}`;
+    sessions.push({ id, slotIdx: null, type: h.type, date: h.date, gymId: h.gymId, week: h.week, swaps: {}, warmup: [], startedAt: Date.parse(h.date), finishedAt: Date.parse(h.date) + 1 });
+    const count: Record<string, number> = {};
+    for (const [exId, weight, reps] of h.sets) {
+      count[exId] = (count[exId] ?? 0) + 1;
+      sets.push({ id: `${id}-${exId}-${count[exId]}`, sessionId: id, exId, plannedExId: exId, setNo: count[exId], weight, reps, rir: 2, suggestedWeight: null, suggestedReps: null, ts: 0 });
+    }
+  }
+  return { program, profiles: [gym('adelaide'), gym('fifo', 2), { ...gym('travel'), name: 'Travel' }], sessions, sets, checkins: [], reductions: [], tempSwaps: [], restOverrides: {}, schedule: [] } as unknown as AppState;
+}
+const session = (s: AppState, type: string, week: number, gymId = 'adelaide', date = '2026-12-22'): SessionLog => {
+  const out: SessionLog = { id: 'now', slotIdx: null, type, date, gymId, week, swaps: autoSwaps(s, gymId, week), warmup: [], startedAt: Date.parse(date) + 5 };
+  return out;
+};
+const before = { date: '2026-11-19', gymId: 'adelaide', type: 'gymB', week: 7, sets: [
+  ['db_bench', 37.5, 6], ['db_bench', 32.5, 10], ['db_bench', 27.5, 12],
+  ['cs_row', 25, 8], ['cs_row', 22.5, 10], ['cs_row', 20, 12],
+  ['pull_up', null, 6], ['pull_up', null, 5], ['pull_up', null, 4],
+  ['db_shoulder_press', 30, 8], ['db_shoulder_press', 27.5, 9], ['db_shoulder_press', 25, 11],
+] as [string, number | null, number][] };
+
+describe('block 2', () => {
+  it('builds the week in the new order, numbered from 1000', () => {
+    const s = buildSchedule('2026-12-21', 2, program.order, 1000);
+    expect(s.slice(0, 7).map(x => x.type)).toEqual(program.order);
+    expect(s[0]).toMatchObject({ idx: 1000, date: '2026-12-21', week: 1 });
+    expect(s[7]).toMatchObject({ idx: 1007, week: 2 });
+  });
+
+  it('week 1 back: no deadlift, and weighted lifts 10% under the last weights at the scheme\'s reps', () => {
+    const s = state([before, { date: '2026-11-20', gymId: 'adelaide', type: 'gymC', week: 7, sets: [['deadlift', 105, 8], ['leg_extension', 72.5, 12], ['leg_extension', 72.5, 12], ['leg_extension', 72.5, 12]] }]);
+    const lower = buildPlan(s, session(s, 'gymC', 1));
+    expect(lower.map(p => p.ex)).toEqual(['leg_extension']);
+    expect(lower[0].targets.map(t => t.weight)).toEqual([65, 65, 65]);
+    const upper = buildPlan(s, session(s, 'gymB', 1));
+    const bench = upper.find(p => p.ex === 'db_bench')!;
+    expect(bench.targets[0]).toEqual({ weight: 32.5, reps: 6 });
+    expect(bench.reason).toMatch(/10% under/);
+  });
+
+  it('a normal week progresses as usual, and only the first two weighted lifts get warm-up sets', () => {
+    const s = state([before]);
+    const upper = buildPlan(s, session(s, 'gymB', 2));
+    expect(upper.find(p => p.ex === 'db_bench')!.targets[0].weight).toBeGreaterThanOrEqual(37.5);
+    expect(upper.filter(p => p.ramp.length).map(p => p.ex)).toEqual(['db_bench', 'cs_row']);
+    expect(upper.find(p => p.ex === 'db_shoulder_press')!.ramp).toEqual([]);
+  });
+
+  it('pull-ups after block 1: three sets, one more rep each than last time', () => {
+    const s = state([before]);
+    const pu = buildPlan(s, session(s, 'gymB', 9)).find(p => p.ex === 'pull_up')!;
+    expect(pu.targets.map(t => t.reps)).toEqual([7, 6, 5]);
+  });
+
+  it('travel: each lift swaps to its band version, with one more rep each time and a heavier band at the top', () => {
+    const s = state([before]);
+    const plan = buildPlan(s, session(s, 'gymB', 3, 'travel', '2027-01-05'));
+    expect(plan.slice(0, 2).map(p => p.ex)).toEqual(['t_pushup', 't_band_row']);
+    expect(plan[0].targets).toEqual([{ weight: null, reps: 10 }, { weight: null, reps: 10 }, { weight: null, reps: 10 }]);
+    expect(plan[0].ramp).toEqual([]);
+    const s2 = state([before, { date: '2027-01-05', gymId: 'travel', type: 'gymB', week: 3, sets: [['t_pushup', null, 15], ['t_pushup', null, 13], ['t_pushup', null, 12], ['t_band_row', null, 20], ['t_band_row', null, 20], ['t_band_row', null, 20]] }]);
+    const next = buildPlan(s2, session(s2, 'gymB', 4, 'travel', '2027-01-12'));
+    expect(next[0].targets.map(t => t.reps)).toEqual([16, 14, 13]);
+    expect(next[1].targets.map(t => t.reps)).toEqual([12, 12, 12]);
+    expect(next[1].reason).toMatch(/heavier band/);
+  });
+
+  it('an easy run can stand in the intervals slot', () => {
+    const p = { ...program, running: { incline: '1%', speeds: { intervals: 13, threshold: 12.3, recovery: 7, thresholdRecovery: 7, strides: 15.5, strideRecovery: 9, cooldown: 8.5 }, weeks: { '1': { easy: { min: 30, speed: 10 }, intervals: { easyMin: 25 }, threshold: { easyKm: 4, speed: 10 } } } } } as Program;
+    const run = buildRun(p, 1, 'intervals')!;
+    expect(run.title).toBe('Easy Run');
+    expect(run.asks).toBe(false);
+    expect(run.summary).toMatch(/^25 min at 10 km\/h/);
+  });
+});

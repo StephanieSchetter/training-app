@@ -26,10 +26,12 @@ export function addDays(date: string, n: number): string {
   return d.toISOString().slice(0, 10);
 }
 
-export function buildSchedule(start: string, weeks = 8, order: SessionType[] = WEEK_ORDER): Slot[] {
+/** base: first slot number. Each block numbers its slots from its own base (block 2 from 1000), so a logged
+ *  session from an earlier block can never mark a new block's slot as done. */
+export function buildSchedule(start: string, weeks = 8, order: SessionType[] = WEEK_ORDER, base = 0): Slot[] {
   const slots: Slot[] = [];
   for (let i = 0; i < weeks * 7; i++) {
-    slots.push({ idx: i, week: Math.floor(i / 7) + 1, type: order[i % 7], date: addDays(start, i), order: 1 });
+    slots.push({ idx: base + i, week: Math.floor(i / 7) + 1, type: order[i % 7], date: addDays(start, i), order: 1 });
   }
   return slots;
 }

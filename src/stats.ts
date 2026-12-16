@@ -3,7 +3,7 @@ import { easyRows, EasyRow, runActivity } from './coach';
 import { easyPaceAdvice } from './engine/coach';
 import { addDays } from './engine/schedule';
 import { stageNames } from './plan';
-import { AppState, currentSpeeds, deloadWeekOf, RunLog } from './store';
+import { AppState, currentSpeeds, deloadWeekOf, MOBILITY, RunLog } from './store';
 
 export interface Point { x: string; y: number; note?: string; /** Start a new line segment here. */ gap?: boolean }
 export interface Series { name: string; points: Point[] }
@@ -100,7 +100,7 @@ export function heldSince(state: AppState, exId: string): string | null {
 /** Lifts in program order, grouped by session, for the Progress list. */
 export function liftList(state: AppState): { session: string; items: { exId: string; name: string }[] }[] {
   const p = state.program!;
-  return ['gymB', 'gymC', 'gymA', 'gymD', 'mobility'].filter(k => p.sessions[k]).map(k => ({
+  return Object.keys(p.sessions).filter(k => k.startsWith('gym') || k === MOBILITY).map(k => ({
     session: p.sessions[k].name,
     items: p.sessions[k].items.filter(i => i.scheme.t !== 'log' && !i.warmup).map(i => ({ exId: i.ex, name: p.exercises[i.ex].name })),
   }));

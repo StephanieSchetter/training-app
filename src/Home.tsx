@@ -11,13 +11,13 @@ import { easyPace, trendTiles } from './stats';
 import { energyView } from './nutrition';
 import { latestRunForDebrief, reviewToShow, runDebrief } from './coach';
 import { DebriefCard, ReviewCard } from './CoachCards';
-import { AppState, Checkin, MOBILITY, currentSpeeds, Feel, gymForDate, RunType, today, uid, update, VIEW_ONLY } from './store';
+import { AppState, Checkin, MOBILITY, currentSpeeds, Feel, gymForDate, RunType, sessionShort, today, uid, update, VIEW_ONLY } from './store';
 import { autoGarminSync, requestGarminSync, syncNow, SyncView, waitingTooLong } from './sync';
 import { Icon, Segmented, Sheet, SyncNowButton } from './ui';
 import { HeavyGuardCard, NAMES, niceDate, Target, TravelCard, TypeIcon } from './Views';
 
 const PRACTICE_FOR_TESTS = import.meta.env.DEV && new URLSearchParams(location.search).has('practice');
-const SHORT: Record<string, string> = { easy: 'Easy', intervals: 'Int', threshold: 'Thr', gymA: 'A', gymB: 'B', gymC: 'C', gymD: 'D' };
+const SHORT = new Proxy({} as Record<string, string>, { get: (_t, k) => sessionShort(String(k)) });
 const FEELS: { value: Feel; label: string }[] = [{ value: 'ok', label: 'Normal' }, { value: 'stiff', label: 'Stiff' }, { value: 'worse', label: 'Worse' }];
 const daysBetween = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86400000);
 
@@ -131,7 +131,10 @@ export function Home({ state, sync, onOpen, onStretch, onProgress }: { state: Ap
   const todays = state.schedule.filter(s => s.date === t && !s.skipped).sort((a, b) => a.order - b.order);
   const upcoming = state.schedule.filter(s => s.date > t && !s.done && !s.skipped).slice(0, 7);
   const week = todays[0]?.week ?? state.schedule.find(s => s.date >= t)?.week ?? 1;
-  const weekSlots = state.schedule.filter(s => s.week === week && !s.skipped);
+  // Earlier blocks' finished slots stay in the schedule for the calendar; the week strip counts this block only.
+  const blockOf = (x: { idx: number }) => Math.floor(x.idx / 1000);
+  const ref = todays[0] ?? state.schedule.find(s => s.date >= t);
+  const weekSlots = state.schedule.filter(s => s.week === week && !s.skipped && (!ref || blockOf(s) === blockOf(ref)));
   const gym = gymForDate(state, t);
   const stint = state.stints.find(x => t >= x.start && t <= x.end);
   const practiceCount = state.sessions.filter(s => s.practice).length + state.runs.filter(r => r.practice).length;
@@ -419,7 +422,7 @@ export function Home({ state, sync, onOpen, onStretch, onProgress }: { state: Ap
             <div className="muted small">Try any session before Block {p.block} starts. Practice never counts towards suggestions, speeds or charts.</div>
             <div className="overline">Gym</div>
             <div className="grid2">
-              {['gymB', 'gymC', 'gymA', 'gymD'].map(g => <button className="btn" key={g} onClick={() => startGym(state, g, null)}>{NAMES[g]}</button>)}
+              {Object.keys(p.sessions).filter(k => k.startsWith('gym')).map(g => <button className="btn" key={g} onClick={() => startGym(state, g, null)}>{NAMES[g]}</button>)}
             </div>
             {p.running && (
               <>
