@@ -83,6 +83,13 @@ describe('block 2', () => {
     expect(buildPlan(s2, session(s2, 'gymB', 1)).find(p => p.ex === 'db_shoulder_press')!.targets[0].weight).toBe(27.5);
   });
 
+  it('week 1 back: weighted dips stay a reverse pyramid', () => {
+    const p2 = { ...program, exercises: { ...program.exercises, dips: { name: 'Dips', equip: 'bodyweight' } }, sessions: { ...program.sessions, gymD: { name: 'Upper 2', items: [{ ex: 'dips', scheme: { t: 'dips', sets: 3, range: [8, 10] } }] } } } as unknown as Program;
+    const s = { ...state([{ date: '2026-11-25', gymId: 'fifo', type: 'gymD', week: 7, sets: [['dips', 15, 8], ['dips', 10, 10], ['dips', 5, 11]] }]), program: p2 };
+    const dips = buildPlan(s, session(s, 'gymD', 1))[0];
+    expect(dips.targets).toEqual([{ weight: 12.5, reps: 6 }, { weight: 7.5, reps: 8 }, { weight: 2.5, reps: 10 }]);
+  });
+
   it('a normal week progresses as usual, and only the first two weighted lifts get warm-up sets', () => {
     const s = state([before]);
     const upper = buildPlan(s, session(s, 'gymB', 2));

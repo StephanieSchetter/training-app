@@ -599,9 +599,11 @@ export function buildPlan(state: AppState, session: SessionLog): PlanItem[] {
         return x > w * 0.925 + 1e-6 && down > 0 && down < x ? down : x;
       };
       const top = under(lastWeights[0]);
-      if (scheme.t === 'rpt') { targets = rptSets(top, scheme.reps, scheme.reps[0], c); repsLabel = scheme.reps.map(String); }
+      // Weighted dips and pull-ups are a reverse pyramid too (6/8/10), each set 5 kg under the one before.
+      const pyramid = scheme.t === 'rpt' ? scheme.reps : equip === 'added' && (scheme.t === 'dips' || scheme.t === 'pullup') ? PULLUP_WEIGHTED.scheme : null;
+      if (pyramid) { targets = rptSets(top, pyramid, pyramid[0], c); repsLabel = pyramid.map(String); }
       else {
-        const r0 = scheme.t === 'straight' ? scheme.range[0] : 'reps' in scheme ? scheme.reps : targets[0].reps;
+        const r0 = scheme.t === 'straight' ? scheme.range[0] : scheme.t === 'fixed' || scheme.t === 'log' ? scheme.reps : targets[0].reps;
         targets = targets.map((t, i) => ({ weight: under(lastWeights[i] ?? lastWeights[0]), reps: r0 }));
         repsLabel = targets.map(() => (scheme.t === 'straight' ? range(scheme.range) : String(r0)));
       }
