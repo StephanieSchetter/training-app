@@ -45,8 +45,8 @@ check('Stretch timer counts down from 45', Number(num) <= 45 && Number(num) >= 4
 await shot('stretch');
 await click('Stop');
 const before = await text();
-check('Mobility routine: physio movements first, then stretches, with the weekly target', /PHYSIO-PRESCRIBED[\s\S]*Prayer stretch[\s\S]*Standing side bend[\s\S]*Lumbar rock[\s\S]*THEN[\s\S]*Half-kneeling hip flexor/i.test(before) && before.includes('4–5 a week') && !before.includes("Child's pose"));
-for (const s of ['Prayer stretch', 'Standing side bend', 'Lumbar rock', 'Half-kneeling', 'Seated hamstring', 'Calf against', 'Thread-the-needle', 'Side-lying', 'Figure-4', 'Ball release']) await click(s);
+check('Mobility routine: one list in Brad\'s order (16 Dec 2026), physio movements labelled, with the weekly target', /IN THIS ORDER[\s\S]*Prayer stretch[\s\S]*Cat-cow[\s\S]*Thread-the-needle[\s\S]*Lumbar rock[\s\S]*Standing side bend[\s\S]*Half-kneeling hip flexor[\s\S]*Seated hamstring[\s\S]*Side-lying quad[\s\S]*Figure-4[\s\S]*Ball release[\s\S]*Calf against/i.test(before) && before.includes('from the physio') && before.includes('4–5 a week') && !before.includes("Child's pose"));
+for (const s of ['Prayer stretch', 'Cat-cow', 'Standing side bend', 'Lumbar rock', 'Half-kneeling', 'Seated hamstring', 'Calf against', 'Thread-the-needle', 'Side-lying', 'Figure-4', 'Ball release']) await click(s);
 check('Ticking all ten (glute med added 29 Oct) logs the day and counts 1 for the week', (await text()).includes('Routine done') && (await text()).includes('1 session'));
 await click('Back');
 check('Home shows the stretch as done for today', (await text()).includes('Done for today'));

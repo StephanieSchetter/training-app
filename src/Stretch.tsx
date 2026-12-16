@@ -44,10 +44,9 @@ export function Stretch({ state, onBack }: { state: AppState; onBack: () => void
     s.stretch[t] = cur.includes(i) ? cur.filter(x => x !== i) : [...cur, i];
   });
   const week = mobilityThisWeek(state, t);
-  const groups = [
-    { title: 'Physio-prescribed · do these first', items: list.map((s, i) => ({ s, i })).filter(x => x.s.physio) },
-    { title: list.some(s => s.physio) ? 'Then' : 'Stretches', items: list.map((s, i) => ({ s, i })).filter(x => !x.s.physio) },
-  ].filter(g => g.items.length);
+  // 16 Dec 2026 (Brad): one list in the program's order, so the floor and back work flows together;
+  // the physio's movements are labelled rather than pulled to the top.
+  const groups = [{ title: 'In this order', items: list.map((s, i) => ({ s, i })) }];
 
   return (
     <div className="screen">
@@ -71,7 +70,7 @@ export function Stretch({ state, onBack }: { state: AppState; onBack: () => void
                   <span className="circle">{on && <Icon name="check" size={18} />}</span>
                   <span className="check-body">
                     <b>{s.name}</b>
-                    {s.dose && <span className="small">{s.dose}</span>}
+                    {s.dose && <span className="small">{s.dose}{s.physio ? ' · from the physio' : ''}</span>}
                     {s.why && <span className="small muted">{s.why}</span>}
                   </span>
                 </button>
