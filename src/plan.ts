@@ -590,13 +590,19 @@ export function buildPlan(state: AppState, session: SessionLog): PlanItem[] {
     // so the first week back is comfortably inside what was done before the break.
     // (Weights from the result, which carries machine weights across gyms.)
     const lastWeights = (past.at(-1)?.result.weights ?? []).filter(w => w > 0);
-    if (!reduction && program.reentryWeeks?.includes(week) && lastWeights.length && targets[0]?.weight != null && equip !== 'added') {
+    if (!reduction && program.reentryWeeks?.includes(week) && lastWeights.length && targets[0]?.weight != null) {
       const c = ctx();
-      const top = reduceTenPercent(roundNearest(lastWeights[0], equip, gym, ex), c);
+      // About 10% under: when rounding lands within 7.5% of the last weight, one step lighter (32 kg -> 27.5, not 30).
+      const under = (w: number) => {
+        const x = reduceTenPercent(w, c);
+        const down = nudge(x, -1, equip, gym, ex);
+        return x > w * 0.925 + 1e-6 && down > 0 && down < x ? down : x;
+      };
+      const top = under(lastWeights[0]);
       if (scheme.t === 'rpt') { targets = rptSets(top, scheme.reps, scheme.reps[0], c); repsLabel = scheme.reps.map(String); }
       else {
         const r0 = scheme.t === 'straight' ? scheme.range[0] : 'reps' in scheme ? scheme.reps : targets[0].reps;
-        targets = targets.map((t, i) => ({ weight: reduceTenPercent(roundNearest(lastWeights[i] ?? lastWeights[0], equip, gym, ex), c), reps: r0 }));
+        targets = targets.map((t, i) => ({ weight: under(lastWeights[i] ?? lastWeights[0]), reps: r0 }));
         repsLabel = targets.map(() => (scheme.t === 'straight' ? range(scheme.range) : String(r0)));
       }
       reason = 'First week back: 10% under your last weights, stopping well short of failure';

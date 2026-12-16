@@ -78,6 +78,9 @@ describe('block 2', () => {
     const bench = upper.find(p => p.ex === 'db_bench')!;
     expect(bench.targets[0]).toEqual({ weight: 32.5, reps: 6 });
     expect(bench.reason).toMatch(/10% under/);
+    expect(upper.find(p => p.ex === 'db_shoulder_press')!.targets[0].weight).toBe(27.5);
+    const s2 = state([{ ...before, gymId: 'fifo', sets: [['db_shoulder_press', 32, 6], ['db_shoulder_press', 28, 8], ['db_shoulder_press', 24, 10]] }]);
+    expect(buildPlan(s2, session(s2, 'gymB', 1)).find(p => p.ex === 'db_shoulder_press')!.targets[0].weight).toBe(27.5);
   });
 
   it('a normal week progresses as usual, and only the first two weighted lifts get warm-up sets', () => {
