@@ -69,6 +69,8 @@ export interface Program {
   reentryWeeks?: number[];
   /** Only the first this-many weighted lifts of a session get warm-up sets (block 2: 2, to keep sessions near an hour). */
   rampLimit?: number;
+  /** Start an exercise again from a date: sessions before it are ignored for its aims and stage (17 Dec 2026). */
+  restarts?: { ex: string; from: string }[];
   /** scheme: how a swapped-in exercise with no place of its own in the program is done (e.g. leg curl for Nordics). */
   swaps: { when: string; from: string; to: string; label: string; scheme?: Scheme }[];
   legRaiseLevels: { level: number; name: string; sets: number; range: [number, number] }[];

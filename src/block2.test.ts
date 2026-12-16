@@ -125,3 +125,16 @@ describe('block 2', () => {
     expect(run.summary).toMatch(/^25 min at 10 km\/h/);
   });
 });
+
+describe('restarting an exercise (17 Dec 2026)', () => {
+  it('side plank: sessions before the restart date are ignored, and it starts at 10 dips with a 30 s hold', async () => {
+    const { pastFor, sidePlankAim } = await import('./plan');
+    const s = state([{ date: '2026-11-10', gymId: 'adelaide', type: 'mobility', week: 4, sets: [['side_plank', null, 15]] }]);
+    const now = session(s, 'mobility', 1, 'adelaide', '2026-12-18');
+    expect(pastFor(s, 'side_plank', now)).toHaveLength(1);
+    const r = { ...s, program: { ...program, restarts: [{ ex: 'side_plank', from: '2026-12-17' }] } } as AppState;
+    expect(pastFor(r, 'side_plank', now)).toHaveLength(0);
+    const item = { ex: 'side_plank', scheme: { t: 'stage', sets: 3, range: [10, 15], hold: true }, level: 1, targets: [] } as never;
+    expect(sidePlankAim(item, undefined, 10, [])).toMatchObject({ reps: 10, hold: 30 });
+  });
+});

@@ -133,6 +133,7 @@ export function pastFor(state: AppState, exId: string, before: SessionLog): Past
   };
   return real
     .filter(s => s.id !== before.id && s.startedAt < before.startedAt)
+    .filter(s => !state.program?.restarts?.some(r => r.ex === exId && s.date < r.from))
     .map(session => {
       const sets = state.sets.filter(x => x.sessionId === session.id && x.exId === exId);
       const result = sessionResult(sets, session, worseBefore(session), deloadWeekOf(state.program));
@@ -197,8 +198,8 @@ export function sidePlankAim(item: PlanItem, last: SetLog | undefined, fallbackR
   const top = sc.range[1];
   const reps = last && carry ? Math.min(top, Math.max(sc.range[0], last.reps + (sameStage && allHeld ? 1 : 0))) : fallbackReps;
   const newSet = !last && work.length > 0;
-  const hold = last?.holdSec != null ? Math.min(HOLD_CAP, last.holdSec + (carry ? 5 : 0)) : newSet ? 30 : null;
-  const note = !last ? (newSet ? 'a new set: build the hold to 45 s first, then the dips' : '')
+  const hold = last?.holdSec != null ? Math.min(HOLD_CAP, last.holdSec + (carry ? 5 : 0)) : newSet || sc.hold ? 30 : null;
+  const note = !last ? (newSet ? 'a new set: build the hold to 45 s first, then the dips' : sc.hold ? 'starting fresh: the hold builds 5 s a time to 45 s, then the dips' : '')
     : !carry ? 'new stage: the dips start again at the bottom'
     : reps === top && hold === HOLD_CAP && last.reps >= top ? `${top} dips and 45 s: the top of this stage`
     : sameStage && allHeld ? 'every set held 45 s last time, so one more dip'
