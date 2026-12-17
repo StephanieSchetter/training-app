@@ -236,6 +236,8 @@ export interface AppState {
   program: Program | null;
   profiles: GymProfile[];
   stints: Stint[];
+  /** Where Brad says he is training (17 Dec 2026): from this date on it decides the gym, in place of the planned stints. */
+  where?: { gym: string; from: string } | null;
   days: Record<string, string>;
   schedule: Slot[];
   sessions: SessionLog[];
@@ -249,6 +251,8 @@ let state: AppState;
 const listeners = new Set<() => void>();
 
 /** Away with no gym (16 Dec 2026): every session swaps to its band and bodyweight version (program swaps 'travel'). */
+/** The three places Brad trains, for the home screen switch (17 Dec 2026). */
+export const PLACES = [{ gym: 'adelaide', label: 'Adelaide', long: 'Adelaide gym' }, { gym: 'fifo', label: 'Port Hedland', long: 'Port Hedland gym' }, { gym: 'travel', label: 'Travel', long: 'Travelling: band and tube sessions' }];
 export const TRAVEL_PROFILE: GymProfile = { id: 'travel', name: 'Travel', dumbbellStep: 2, smallestPlate: null, kettlebells: [], machineSteps: {} };
 
 function fresh(): AppState {
@@ -353,6 +357,6 @@ export function today(): string {
 
 export function gymForDate(s: AppState, date: string): GymProfile {
   const stint = s.stints.find(t => date >= t.start && date <= t.end);
-  const id = stint ? stint.gym : 'adelaide';
+  const id = s.where && date >= s.where.from ? s.where.gym : stint ? stint.gym : 'adelaide';
   return s.profiles.find(p => p.id === id) ?? (id === 'travel' ? TRAVEL_PROFILE : s.profiles.find(p => p.id === 'adelaide')!);
 }

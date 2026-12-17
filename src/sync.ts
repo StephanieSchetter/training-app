@@ -18,7 +18,7 @@ interface Rec { kind: string; id: string; data: unknown }
 interface SyncDisk { pushed: Record<string, number>; since: Record<string, number>; lastPull: string | null; reads?: number }
 const READS_VERSION = 3;
 /** Shown in Settings so it's easy to confirm a phone has picked up the latest update. */
-export const APP_VERSION = 84;
+export const APP_VERSION = 85;
 export interface SyncView {
   auth: 'loading' | 'in' | 'out';
   pending: number;
@@ -90,6 +90,7 @@ function localRecords(s: AppState): Map<string, Rec> {
     add('meta', 'schedule', s.schedule);
     add('meta', 'stints', s.stints);
     add('meta', 'days', s.days);
+    if (s.where) add('meta', 'where', s.where);
     add('meta', 'restOverrides', s.restOverrides);
   }
   return out;
@@ -130,6 +131,7 @@ function applyRemote(s: AppState, r: Rec & { deleted: boolean }) {
     } else if (r.id === 'schedule') s.schedule = r.data as AppState['schedule'];
     else if (r.id === 'stints') s.stints = r.data as AppState['stints'];
     else if (r.id === 'days') s.days = r.data as AppState['days'];
+    else if (r.id === 'where') s.where = r.data as AppState['where'];
     else if (r.id === 'restOverrides') s.restOverrides = r.data as AppState['restOverrides'];
     else if (r.id === 'speeds') s.speeds = r.data as AppState['speeds'];
     else if (r.id === 'reductions') s.reductions = r.data as AppState['reductions'];

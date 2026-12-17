@@ -92,7 +92,7 @@ describe('block 2', () => {
 
   it('a normal week progresses as usual, and only the first two weighted lifts get warm-up sets', () => {
     const s = state([before]);
-    const upper = buildPlan(s, session(s, 'gymB', 2));
+    const upper = buildPlan(s, session(s, 'gymB', 2, 'adelaide', '2026-11-26'));
     expect(upper.find(p => p.ex === 'db_bench')!.targets[0].weight).toBeGreaterThanOrEqual(37.5);
     expect(upper.filter(p => p.ramp.length).map(p => p.ex)).toEqual(['db_bench', 'cs_row']);
     expect(upper.find(p => p.ex === 'db_shoulder_press')!.ramp).toEqual([]);
@@ -136,5 +136,29 @@ describe('restarting an exercise (17 Dec 2026)', () => {
     expect(pastFor(r, 'side_plank', now)).toHaveLength(0);
     const item = { ex: 'side_plank', scheme: { t: 'stage', sets: 3, range: [10, 15], hold: true }, level: 1, targets: [] } as never;
     expect(sidePlankAim(item, undefined, 10, [])).toMatchObject({ reps: 10, hold: 30 });
+  });
+});
+
+describe('where Brad says he is training (17 Dec 2026)', () => {
+  it('the switch decides the gym from its date on, in place of the planned stints', async () => {
+    const { gymForDate } = await import('./store');
+    const s = { ...state([]), stints: [{ location: 'NZ', start: '2027-01-01', end: '2027-01-31', gym: 'travel' }] } as AppState;
+    expect(gymForDate(s, '2027-01-10').id).toBe('travel');
+    const w = { ...s, where: { gym: 'fifo', from: '2027-01-05' } } as AppState;
+    expect(gymForDate(w, '2027-01-04').id).toBe('travel');
+    expect(gymForDate(w, '2027-01-10').id).toBe('fifo');
+  });
+
+  it('back at a gym after the band version: 10% under, outside the planned weeks back', async () => {
+    const { backFromAway } = await import('./plan');
+    const s = state([before, { date: '2026-11-26', gymId: 'travel', type: 'gymB', week: 3, sets: [['t_pushup', null, 15]] }]);
+    const now = session(s, 'gymB', 3, 'fifo', '2026-12-03');
+    expect(backFromAway(s, now)).toBe(true);
+    expect(buildPlan(s, now).find(p => p.ex === 'db_bench')!.targets[0]).toEqual({ weight: 34, reps: 6 });
+    // A normal week later at the gym: no reduction.
+    const s2 = state([before]);
+    expect(backFromAway(s2, session(s2, 'gymB', 3, 'adelaide', '2026-11-26'))).toBe(false);
+    // More than 10 days since the last time: back from away.
+    expect(backFromAway(s2, session(s2, 'gymB', 3, 'adelaide', '2026-12-01'))).toBe(true);
   });
 });

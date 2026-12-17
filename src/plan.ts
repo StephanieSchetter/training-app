@@ -225,6 +225,18 @@ function moreReps(last: { sets: SetLog[] } | undefined, n: number, r: [number, n
 }
 const aimLabel = (reps: number, r: [number, number]) => (reps > r[0] ? String(reps) : range(r));
 
+/** Back in a gym after time away (Brad, 17 Dec 2026): the last time this session was done it was the band version,
+ *  or it was more than 10 days ago (a normal week is 7). The first session of each gym day then starts 10% under. */
+export function backFromAway(state: AppState, session: SessionLog): boolean {
+  if ((state.program?.block ?? 1) < 2 || session.gymId === 'travel' || !session.type.startsWith('gym')) return false;
+  const prev = state.sessions
+    .filter(s => !s.practice && s.type === session.type && s.id !== session.id && s.startedAt < session.startedAt && s.finishedAt)
+    .sort((a, b) => a.startedAt - b.startedAt).at(-1);
+  if (!prev) return false;
+  if (prev.gymId === 'travel') return true;
+  return (Date.parse(session.date) - Date.parse(prev.date)) / 86400000 > 10;
+}
+
 export function buildPlan(state: AppState, session: SessionLog): PlanItem[] {
   const program = state.program!;
   const gym: GymProfile = state.profiles.find(p => p.id === session.gymId)!;
@@ -591,7 +603,7 @@ export function buildPlan(state: AppState, session: SessionLog): PlanItem[] {
     // so the first week back is comfortably inside what was done before the break.
     // (Weights from the result, which carries machine weights across gyms.)
     const lastWeights = (past.at(-1)?.result.weights ?? []).filter(w => w > 0);
-    if (!reduction && program.reentryWeeks?.includes(week) && lastWeights.length && targets[0]?.weight != null) {
+    if (!reduction && (program.reentryWeeks?.includes(week) || backFromAway(state, session)) && lastWeights.length && targets[0]?.weight != null) {
       const c = ctx();
       // About 10% under: when rounding lands within 7.5% of the last weight, one step lighter (32 kg -> 27.5, not 30).
       const under = (w: number) => {

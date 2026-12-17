@@ -11,7 +11,7 @@ import { easyPace, trendTiles } from './stats';
 import { energyView } from './nutrition';
 import { latestRunForDebrief, reviewToShow, runDebrief } from './coach';
 import { DebriefCard, ReviewCard } from './CoachCards';
-import { AppState, Checkin, MOBILITY, currentSpeeds, Feel, gymForDate, RunType, sessionShort, today, uid, update, VIEW_ONLY } from './store';
+import { AppState, Checkin, MOBILITY, currentSpeeds, Feel, gymForDate, PLACES, RunType, sessionShort, today, uid, update, VIEW_ONLY } from './store';
 import { autoGarminSync, requestGarminSync, syncNow, SyncView, waitingTooLong } from './sync';
 import { Icon, Segmented, Sheet, SyncNowButton } from './ui';
 import { HeavyGuardCard, NAMES, niceDate, Target, TravelCard, TypeIcon } from './Views';
@@ -23,7 +23,7 @@ const daysBetween = (a: string, b: string) => Math.round((Date.parse(b) - Date.p
 
 /** One-line description of a planned session, e.g. "5 × 800 m at 13.8 km/h, 2 min recovery". */
 function blurb(state: AppState, s: Slot): string {
-  if (isGym(s.type)) return `${state.program!.sessions[s.type].items.length} exercises · ${gymForDate(state, s.date).name} gym`;
+  if (isGym(s.type)) return `${state.program!.sessions[s.type].items.length} exercises · ${placeName(gymForDate(state, s.date))}`;
   if (!state.program!.running) return 'Run';
   return buildRun(state.program!, s.week, s.type as RunType, currentSpeeds(state))?.summary ?? 'Run';
 }
@@ -190,7 +190,7 @@ export function Home({ state, sync, onOpen, onStretch, onProgress }: { state: Ap
         <div>
           <div className="overline">{niceDate(t, true)}</div>
           <h1>{started ? `Block ${p.block} · Week ${week}` : 'Compound'}</h1>
-          <div className="muted">{started ? `${gym.name} gym${stint ? ` · ${stint.location}` : ''}` : `Block ${p.block} starts ${niceDate(p.start)}`}</div>
+          <div className="muted">{started ? (state.where ? PLACES.find(x => x.gym === gym.id)?.long ?? `${gym.name} gym` : `${gym.name} gym${stint ? ` · ${stint.location}` : ''}`) : `Block ${p.block} starts ${niceDate(p.start)}`}</div>
         </div>
         <button className={'pill' + (sync.pending ? ' warn' : '')} onClick={() => syncNow()}>
           <Icon name="cloud" size={16} /> {sync.pending ? `${sync.pending} to upload` : 'All uploaded'}
@@ -305,10 +305,18 @@ export function Home({ state, sync, onOpen, onStretch, onProgress }: { state: Ap
         </>
       )}
 
+      {!VIEW_ONLY && <WhereCard state={state} gymId={gym.id} />}
+
       <h2>Today</h2>
       {todays.length === 0 && (
         <div className="card muted">
           {state.days[t] === 'travel-train' ? 'Travel day. Train before you fly.' : state.days[t] === 'travel-none' ? 'Travel day. No training.' : started ? 'Nothing scheduled today. Enjoy the rest.' : `Nothing scheduled yet. Block ${p.block} starts ${niceDate(p.start, true)}.`}
+          {!VIEW_ONLY && state.days[t] === 'travel-none' && (
+            <button className="btn slim" style={{ marginTop: 8 }} onClick={() => update(s => {
+              delete s.days[t];
+              s.schedule = shiftFrom(s.schedule, addDays(t, 1), -1);
+            })}>Train today after all</button>
+          )}
         </div>
       )}
       {todays.map(s => {
@@ -470,3 +478,29 @@ export function Home({ state, sync, onOpen, onStretch, onProgress }: { state: Ap
     </main>
   );
 }
+
+/** Where Brad is training (17 Dec 2026): he says so here, and the app follows (gym, band versions, first week back).
+ *  "Travel day" moves every remaining session a day later, today's included. */
+function WhereCard({ state, gymId }: { state: AppState; gymId: string }) {
+  const t = today();
+  const open = state.schedule.filter(s => s.date === t && !s.done && !s.skipped);
+  const started = state.sessions.some(s => s.date === t && !s.practice) || state.runs.some(r => r.date === t && !r.practice);
+  const canTravelDay = open.length > 0 && !started && state.days[t] !== 'travel-none';
+  return (
+    <div className="card">
+      <div className="field-label">Where are you training?</div>
+      <Segmented options={PLACES.map(x => ({ value: x.gym, label: x.label }))} value={gymId}
+        onChange={v => v && v !== gymId && update(s => { s.where = { gym: v, from: t }; })} />
+      {canTravelDay && (
+        <button className="btn slim" style={{ marginTop: 8 }} onClick={() => update(s => {
+          s.days[t] = 'travel-none';
+          s.schedule = shiftFrom(s.schedule, t, 1);
+        })}>Travel day: no training today</button>
+      )}
+      <div className="small muted">Travel switches every session to its band and tube version. Back at a gym, the first session of each day starts 10% under your last weights.</div>
+    </div>
+  );
+}
+
+/** How a place reads on a session card. */
+const placeName = (g: { id: string; name: string }) => (g.id === 'travel' ? 'Band and tube version' : `${PLACES.find(x => x.gym === g.id)?.label ?? g.name} gym`);
