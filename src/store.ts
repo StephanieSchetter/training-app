@@ -31,6 +31,8 @@ export interface Exercise {
   /** A machine with a separate arm each side: the weight logged is what is on one side. */
   perSide?: boolean;
   tags?: string[]; main?: string[]; helper?: string[]; note?: string;
+  /** Done with the resistance tubes (17 Dec 2026): the tubes to start with, e.g. "H+U". Each set records the tubes used. */
+  tubes?: string;
 }
 export interface ProgramItem {
   ex: string; scheme: Scheme; pair?: string; before?: string;
@@ -117,6 +119,8 @@ export interface SetLog {
   rampUp?: boolean; extra?: boolean; controlled?: boolean; assist?: string; level?: number;
   /** Seconds held at the end of the set (side plank). */
   holdSec?: number;
+  /** Resistance tubes clipped on, e.g. "M+H" (UL, L, M, H, U). */
+  tubes?: string;
   suggestedWeight: number | null; suggestedReps: number | null;
   ts: number;
 }

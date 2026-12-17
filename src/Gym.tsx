@@ -12,7 +12,11 @@ type Phase = 'start' | 'warmup' | 'lifts' | 'finish';
 const RIRS = ['0', '1', '2', '3', '4+'];
 const fmtKg = (w: number | null) => (w === null ? '—' : `${w} kg`);
 const sideName = (s?: 'L' | 'R') => (s === 'L' ? 'Left' : s === 'R' ? 'Right' : '');
-const setText = (s: SetLog) => `${s.weight != null ? `${s.weight} kg × ` : ''}${s.reps}${s.holdSec != null ? ` + ${s.holdSec} s hold` : ''}${s.rir != null ? ` · RIR ${RIRS[s.rir]}` : ''}`;
+const setText = (s: SetLog) => `${s.tubes ? `${tubeName(s.tubes)} × ` : ''}${s.weight != null ? `${s.weight} kg × ` : ''}${s.reps}${s.holdSec != null ? ` + ${s.holdSec} s hold` : ''}${s.rir != null ? ` · RIR ${RIRS[s.rir]}` : ''}`;
+/** The five resistance tubes in the travel kit, lightest first (17 Dec 2026). */
+const TUBES = [{ id: 'UL', short: 'U-light', name: 'Ultra light' }, { id: 'L', short: 'Light', name: 'Light' }, { id: 'M', short: 'Medium', name: 'Medium' }, { id: 'H', short: 'Heavy', name: 'Heavy' }, { id: 'U', short: 'Ultimate', name: 'Ultimate' }];
+const parseTubes = (s: string) => s.split('+').map(x => x.trim()).filter(x => TUBES.some(t => t.id === x));
+const tubeName = (s: string) => parseTubes(s).map(x => TUBES.find(t => t.id === x)!.name).join(' + ');
 export const schemeText = (p: PlanItem) => (p.scheme.t === 'rpt' || new Set(p.repsLabel).size > 1 ? `${p.targets.length} sets · ${p.repsLabel.join(' / ')}` : `${p.targets.length} × ${p.repsLabel[0] ?? ''}`) + (p.info.eachSide ? ' each side' : '');
 
 export function useWakeLock() {
@@ -546,6 +550,9 @@ function SetEditor({ state, session, sets, step, block, gymId, timer, onLogged, 
   // Side plank: seconds held after the reps, pre-filled with last time's hold on this side.
   const holds = item.scheme.t === 'stage' && !!item.scheme.hold;
   const [holdSec, setHoldSec] = useState<number | null>(done ? done.holdSec ?? null : holds ? aimHold ?? 20 : null);
+  // Resistance tubes (17 Dec 2026): pre-filled with this session's last set, else last time's, else the starting tubes.
+  const tubeStart = item.info.tubes;
+  const [tubes, setTubes] = useState<string[]>(() => parseTubes(done?.tubes ?? prevThisSession?.tubes ?? last?.tubes ?? tubeStart ?? ''));
   // What set 1 would be pre-filled with, to come back to after the warm-up sets.
   const working = useRef({ weight, reps });
 
@@ -573,6 +580,7 @@ function SetEditor({ state, session, sets, step, block, gymId, timer, onLogged, 
       assist: item.scheme.t === 'nordic' ? assist : undefined,
       level: item.scheme.t === 'stage' ? stageNow : item.level,
       holdSec: holds && !rampUp && holdSec !== null ? holdSec : undefined,
+      tubes: tubeStart && tubes.length ? tubes.join('+') : undefined,
       suggestedWeight: rampUp && pending ? pending.weight : target.weight, suggestedReps: rampUp && pending ? pending.reps : target.reps, ts: done?.ts ?? Date.now(),
     };
     write('sets', id, s => {
@@ -641,7 +649,7 @@ function SetEditor({ state, session, sets, step, block, gymId, timer, onLogged, 
           <div className="overline">RIR target {item.rir}{item.rirExtra && item.isMain && round === 0 ? ' +1' : ''}</div>
         </div>
         <div className="targ">
-          {item.usesWeight ? (findLoad ? 'Find your load' : fmtKg(target.weight)) : 'Bodyweight'}
+          {item.usesWeight ? (findLoad ? 'Find your load' : fmtKg(target.weight)) : tubeStart ? (tubes.length ? tubeName(tubes.join('+')) : 'Pick your tubes') : 'Bodyweight'}
           <span className="times"> × {item.repsLabel[round]}</span>
         </div>
         <div className="row meta">
@@ -657,6 +665,18 @@ function SetEditor({ state, session, sets, step, block, gymId, timer, onLogged, 
         <Stepper label="Weight" unit={item.equip === 'added' ? 'kg added' : item.equip === 'dumbbell' ? 'kg each' : item.info.perSide ? 'kg each side' : 'kg'} value={weight} onMinus={() => bump(-1)} onPlus={() => bump(1)} onType={setWeight} />
         {kettlebellOnly(weight, item.equip, gym, item.ex) && <p className="small muted">Use {weight} kg kettlebells (between two dumbbell sizes).</p>}
       </>)}
+      {tubeStart && (
+        <div className="field">
+          <div className="field-label">Tubes used</div>
+          <div className="seg" style={{ gridTemplateColumns: `repeat(${TUBES.length}, 1fr)` }}>
+            {TUBES.map(t => (
+              <button key={t.id} className={tubes.includes(t.id) ? 'on' : ''} aria-pressed={tubes.includes(t.id)}
+                onClick={() => setTubes(cur => cur.includes(t.id) ? cur.filter(x => x !== t.id) : TUBES.map(x => x.id).filter(x => x === t.id || cur.includes(x)))}>{t.short}</button>
+            ))}
+          </div>
+          <div className="small muted">Tap each tube clipped on. Same marked spot every time.</div>
+        </div>
+      )}
       <Stepper label={unit === 'reps' ? 'Reps' : 'Distance'} unit={unit} value={reps} onMinus={() => setReps(r => Math.max(0, r - 1))} onPlus={() => setReps(r => r + 1)} />
 
       {!pending && <div className="field">
