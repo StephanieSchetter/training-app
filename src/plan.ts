@@ -414,7 +414,7 @@ export function buildPlan(state: AppState, session: SessionLog): PlanItem[] {
           const topped = !!last && last.result.reps.length >= scheme.sets && last.result.reps.every(x => x >= r[1]);
           const aims = topped ? Array(scheme.sets).fill(r[0]) : moreReps(last, scheme.sets, r);
           targets = aims.map(reps => ({ weight: null, reps }));
-          reason = topped ? `Every set reached ${r[1]} last time: use a heavier band or add load, and start again at ${r[0]}` : aims.some(x => x > r[0]) ? 'One more rep on each set' : '';
+          reason = topped ? `Every set reached ${r[1]} last time: use a heavier tube or band (or add load), and start again at ${r[0]}` : aims.some(x => x > r[0]) ? 'One more rep on each set' : '';
         } else if (scheme.t === 'log' || equip === 'bodyweight') {
           targets = Array.from({ length: scheme.sets }, () => ({ weight: null, reps: r[0] }));
           reason = '';

@@ -114,7 +114,7 @@ describe('block 2', () => {
     const next = buildPlan(s2, session(s2, 'gymB', 4, 'travel', '2027-01-12'));
     expect(next[0].targets.map(t => t.reps)).toEqual([16, 14, 13]);
     expect(next[1].targets.map(t => t.reps)).toEqual([12, 12, 12]);
-    expect(next[1].reason).toMatch(/heavier band/);
+    expect(next[1].reason).toMatch(/heavier tube or band/);
   });
 
   it('an easy run can stand in the intervals slot', () => {
