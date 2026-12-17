@@ -15,8 +15,13 @@ const sideName = (s?: 'L' | 'R') => (s === 'L' ? 'Left' : s === 'R' ? 'Right' : 
 const setText = (s: SetLog) => `${s.tubes ? `${tubeName(s.tubes)} × ` : ''}${s.weight != null ? `${s.weight} kg × ` : ''}${s.reps}${s.holdSec != null ? ` + ${s.holdSec} s hold` : ''}${s.rir != null ? ` · RIR ${RIRS[s.rir]}` : ''}`;
 /** The five resistance tubes in the travel kit, lightest first (17 Dec 2026). */
 const TUBES = [{ id: 'UL', short: 'U-light', name: 'Ultra light' }, { id: 'L', short: 'Light', name: 'Light' }, { id: 'M', short: 'Medium', name: 'Medium' }, { id: 'H', short: 'Heavy', name: 'Heavy' }, { id: 'U', short: 'Ultimate', name: 'Ultimate' }];
-const parseTubes = (s: string) => s.split('+').map(x => x.trim()).filter(x => TUBES.some(t => t.id === x));
-const tubeName = (s: string) => parseTubes(s).map(x => TUBES.find(t => t.id === x)!.name).join(' + ');
+/** Brad's long loop bands (Meteor power bands), lightest first (17 Dec 2026). Ids start with "b" to keep them apart from the tubes. */
+const LOOPS = [{ id: 'bY', short: 'Yellow', name: 'Yellow band' }, { id: 'bR', short: 'Red', name: 'Red band' }, { id: 'bK', short: 'Black', name: 'Black band' }, { id: 'bP', short: 'Purple', name: 'Purple band' }, { id: 'bG', short: 'Green', name: 'Green band' }];
+const KIT = [...TUBES, ...LOOPS];
+const parseTubes = (s: string) => s.split('+').map(x => x.trim()).filter(x => KIT.some(t => t.id === x));
+const tubeName = (s: string) => parseTubes(s).map(x => KIT.find(t => t.id === x)!.name).join(' + ');
+/** Tubes or loop bands, from the exercise's starting setting. */
+const kitFor = (start: string) => (start.split('+').some(x => x.trim().startsWith('b')) ? { list: LOOPS, label: 'Bands used', tip: 'Tap each band you used.' } : { list: TUBES, label: 'Tubes used', tip: 'Tap each tube clipped on. Same marked spot every time.' });
 export const schemeText = (p: PlanItem) => (p.scheme.t === 'rpt' || new Set(p.repsLabel).size > 1 ? `${p.targets.length} sets · ${p.repsLabel.join(' / ')}` : `${p.targets.length} × ${p.repsLabel[0] ?? ''}`) + (p.info.eachSide ? ' each side' : '');
 
 export function useWakeLock() {
@@ -649,7 +654,7 @@ function SetEditor({ state, session, sets, step, block, gymId, timer, onLogged, 
           <div className="overline">RIR target {item.rir}{item.rirExtra && item.isMain && round === 0 ? ' +1' : ''}</div>
         </div>
         <div className="targ">
-          {item.usesWeight ? (findLoad ? 'Find your load' : fmtKg(target.weight)) : tubeStart ? (tubes.length ? tubeName(tubes.join('+')) : 'Pick your tubes') : 'Bodyweight'}
+          {item.usesWeight ? (findLoad ? 'Find your load' : fmtKg(target.weight)) : tubeStart ? (tubes.length ? tubeName(tubes.join('+')) : kitFor(tubeStart).label.replace(' used', '') === 'Bands' ? 'Pick your bands' : 'Pick your tubes') : 'Bodyweight'}
           <span className="times"> × {item.repsLabel[round]}</span>
         </div>
         <div className="row meta">
@@ -667,14 +672,14 @@ function SetEditor({ state, session, sets, step, block, gymId, timer, onLogged, 
       </>)}
       {tubeStart && (
         <div className="field">
-          <div className="field-label">Tubes used</div>
-          <div className="seg" style={{ gridTemplateColumns: `repeat(${TUBES.length}, 1fr)` }}>
-            {TUBES.map(t => (
+          <div className="field-label">{kitFor(tubeStart).label}</div>
+          <div className="seg" style={{ gridTemplateColumns: `repeat(${kitFor(tubeStart).list.length}, 1fr)` }}>
+            {kitFor(tubeStart).list.map(t => (
               <button key={t.id} className={tubes.includes(t.id) ? 'on' : ''} aria-pressed={tubes.includes(t.id)}
-                onClick={() => setTubes(cur => cur.includes(t.id) ? cur.filter(x => x !== t.id) : TUBES.map(x => x.id).filter(x => x === t.id || cur.includes(x)))}>{t.short}</button>
+                onClick={() => setTubes(cur => cur.includes(t.id) ? cur.filter(x => x !== t.id) : kitFor(tubeStart).list.map(x => x.id).filter(x => x === t.id || cur.includes(x)))}>{t.short}</button>
             ))}
           </div>
-          <div className="small muted">Tap each tube clipped on. Same marked spot every time.</div>
+          <div className="small muted">{kitFor(tubeStart).tip}</div>
         </div>
       )}
       <Stepper label={unit === 'reps' ? 'Reps' : 'Distance'} unit={unit} value={reps} onMinus={() => setReps(r => Math.max(0, r - 1))} onPlus={() => setReps(r => r + 1)} />
