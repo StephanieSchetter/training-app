@@ -5,7 +5,7 @@ import { NORDIC_LEVELS } from './engine/progression';
 import { readinessSuggestion } from './engine/running';
 import type { SessionType, Slot } from './engine/schedule';
 import { autoSwaps, blocks, buildPlan, lastSet, leftOut, leftOutWhy, pastFor, PlanItem, sidePlankAim, stageNames, Step, stepsFor } from './plan';
-import { AppState, DROP, gymForDate, SessionLog, SetLog, today, uid, update, useStore, write } from './store';
+import { AppState, DROP, gymForDate, videoUrl, SessionLog, SetLog, today, uid, update, useStore, write } from './store';
 import { AppBar, clock, Dock, Elapsed, Icon, Segmented, Sheet, Stepper } from './ui';
 
 type Phase = 'start' | 'warmup' | 'lifts' | 'finish';
@@ -390,7 +390,7 @@ function Lifts({ state, session, sets, plan, title, closeBtn, onFinish }: {
           <button className={session.notes ? 'on' : ''} onClick={() => { setNote(session.notes ?? ''); setPanel('note'); }}><Icon name="note" /><span>Note</span></button>
           <button onClick={() => setPanel('rest')}><Icon name="clock" /><span>Rest {clock(item.rest)}</span></button>
         </div>
-        {item.info.note && <button className="btn ghost" onClick={() => setPanel('info')}><Icon name="info" size={18} /> How to do it</button>}
+        <button className="btn ghost" onClick={() => setPanel('info')}><Icon name="info" size={18} /> How to do it</button>
 
         <h2>Today's full plan</h2>
         <div className="card list">
@@ -459,7 +459,8 @@ function Lifts({ state, session, sets, plan, title, closeBtn, onFinish }: {
       )}
       {panel === 'info' && (
         <Sheet title={item.info.name} onClose={() => setPanel(null)}>
-          <p>{item.info.note}</p>
+          {item.info.note && <p>{item.info.note}</p>}
+          <a className="btn" href={videoUrl(item.info)} target="_blank" rel="noopener noreferrer">Watch on YouTube</a>
           <button className="btn ghost" onClick={() => setPanel(null)}>Close</button>
         </Sheet>
       )}
@@ -654,7 +655,7 @@ function SetEditor({ state, session, sets, step, block, gymId, timer, onLogged, 
           <div className="overline">RIR target {item.rir}{item.rirExtra && item.isMain && round === 0 ? ' +1' : ''}</div>
         </div>
         <div className="targ">
-          {item.usesWeight ? (findLoad ? 'Find your load' : fmtKg(target.weight)) : tubeStart ? (tubes.length ? tubeName(tubes.join('+')) : kitFor(tubeStart).label.replace(' used', '') === 'Bands' ? 'Pick your bands' : 'Pick your tubes') : 'Bodyweight'}
+          {item.usesWeight ? (findLoad ? 'Find your load' : fmtKg(target.weight)) : tubeStart ? (tubes.length ? tubeName(tubes.join('+')) : kitFor(tubeStart).list === LOOPS ? 'Bodyweight' : 'Pick your tubes') : 'Bodyweight'}
           <span className="times"> × {item.repsLabel[round]}</span>
         </div>
         <div className="row meta">

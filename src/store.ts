@@ -33,6 +33,8 @@ export interface Exercise {
   tags?: string[]; main?: string[]; helper?: string[]; note?: string;
   /** Done with the resistance tubes (17 Dec 2026): the tubes to start with, e.g. "H+U". Each set records the tubes used. */
   tubes?: string;
+  /** YouTube (17 Dec 2026): a chosen video, or else what to search for (the name without the brackets if neither). */
+  video?: string; videoSearch?: string;
 }
 export interface ProgramItem {
   ex: string; scheme: Scheme; pair?: string; before?: string;
@@ -251,6 +253,13 @@ let state: AppState;
 const listeners = new Set<() => void>();
 
 /** Away with no gym (16 Dec 2026): every session swaps to its band and bodyweight version (program swaps 'travel'). */
+/** A YouTube link for an exercise: the chosen video, or a search for its form. */
+export function videoUrl(ex: Exercise): string {
+  if (ex.video) return ex.video;
+  const q = ex.videoSearch ?? `${ex.name.replace(/\s*\(.*?\)\s*/g, ' ').trim()} proper form`;
+  return `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}`;
+}
+
 /** The three places Brad trains, for the home screen switch (17 Dec 2026). */
 export const PLACES = [{ gym: 'adelaide', label: 'Adelaide', long: 'Adelaide gym' }, { gym: 'fifo', label: 'Port Hedland', long: 'Port Hedland gym' }, { gym: 'travel', label: 'Travel', long: 'Travelling: band and tube sessions' }];
 export const TRAVEL_PROFILE: GymProfile = { id: 'travel', name: 'Travel', dumbbellStep: 2, smallestPlate: null, kettlebells: [], machineSteps: {} };
