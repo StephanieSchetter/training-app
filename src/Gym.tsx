@@ -22,6 +22,8 @@ const parseTubes = (s: string) => s.split('+').map(x => x.trim()).filter(x => KI
 const tubeName = (s: string) => parseTubes(s).map(x => KIT.find(t => t.id === x)!.name).join(' + ');
 /** Tubes or loop bands, from the exercise's starting setting. */
 const kitFor = (start: string) => (start.split('+').some(x => x.trim().startsWith('b')) ? { list: LOOPS, label: 'Bands used', tip: 'Tap each band you used.' } : { list: TUBES, label: 'Tubes used', tip: 'Tap each tube clipped on. Same marked spot every time.' });
+/** A small 'how to do it' link to YouTube, for exercise lists before the workout. */
+export const VideoLink = ({ info }: { info: PlanItem['info'] }) => <a className="small vlink" href={videoUrl(info)} target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()}>▶ How to do it (YouTube)</a>;
 export const schemeText = (p: PlanItem) => (p.scheme.t === 'rpt' || new Set(p.repsLabel).size > 1 ? `${p.targets.length} sets · ${p.repsLabel.join(' / ')}` : `${p.targets.length} × ${p.repsLabel[0] ?? ''}`) + (p.info.eachSide ? ' each side' : '');
 
 export function useWakeLock() {
@@ -186,6 +188,7 @@ export function GymSession({ sessionId }: { sessionId: string }) {
                 <div>
                   <div>{p.pair ? <span className="tag">{p.pair}{blocks(plan).find(b => b.includes(p))!.indexOf(p) + 1}</span> : null}{p.tag ? <span className="tag">{p.tag}</span> : null}{p.title}</div>
                   <div className="muted small">{schemeText(p)}{p.rir !== program.rirByWeek[session.week] ? ` · RIR ${p.rir}` : ''}</div>
+                  <VideoLink info={p.info} />
                 </div>
                 <div className="muted nowrap">{p.usesWeight ? (p.targets[0]?.weight != null ? fmtKg(p.targets[0].weight) : 'Find load') : 'Bodyweight'}</div>
               </div>
