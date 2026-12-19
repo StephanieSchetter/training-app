@@ -108,6 +108,8 @@ export interface SessionLog {
   swaps: Record<string, string>;
   warmup: number[];
   badDay?: boolean; readinessAccepted?: boolean; notes?: string;
+  /** Technique session (Brad, 20 Dec 2026): about 60% weights, and left out when working out later weights. */
+  technique?: boolean;
   /** Garmin Training Readiness that morning and whether the suggested adjustment was accepted. */
   readiness?: { score: number; accepted: boolean };
   /** Readiness under 25, accepted: warm-up and stretching only. */

@@ -1,6 +1,6 @@
 // Turns the program + logged history into what the gym screens show for one session.
 import type { Equip, GymProfile } from './engine/weights';
-import { gridStep, nudge, oneStepUp, roundNearest } from './engine/weights';
+import { gridStep, nudge, oneStepUp, roundDown, roundNearest } from './engine/weights';
 import {
   backExtensionGoWeighted, deloadSetCount, rampSets, dipsGoWeighted, lateralBendStageUp, legRaiseLevelUp, LiftCtx, NORDIC_LEVELS, nordicLevelUp, PastResult,
   parseRir, PULLUP_WEEKS, PULLUP_WEIGHTED, pullupsGoWeighted, reduceTenPercent, rptSets, SetTarget, sizedStep, suggestRpt, suggestStraight, usableHistory,
@@ -132,7 +132,7 @@ export function pastFor(state: AppState, exId: string, before: SessionLog): Past
     return !!c && (c.knee === 'worse' || c.back === 'worse');
   };
   return real
-    .filter(s => s.id !== before.id && s.startedAt < before.startedAt)
+    .filter(s => s.id !== before.id && s.startedAt < before.startedAt && !s.technique)
     .filter(s => !state.program?.restarts?.some(r => r.ex === exId && s.date < r.from))
     .map(session => {
       const sets = state.sets.filter(x => x.sessionId === session.id && x.exId === exId);
@@ -230,7 +230,7 @@ const aimLabel = (reps: number, r: [number, number]) => (reps > r[0] ? String(re
 export function backFromAway(state: AppState, session: SessionLog): boolean {
   if ((state.program?.block ?? 1) < 2 || session.gymId === 'travel' || !session.type.startsWith('gym')) return false;
   const prev = state.sessions
-    .filter(s => !s.practice && s.type === session.type && s.id !== session.id && s.startedAt < session.startedAt && s.finishedAt)
+    .filter(s => !s.practice && !s.technique && s.type === session.type && s.id !== session.id && s.startedAt < session.startedAt && s.finishedAt)
     .sort((a, b) => a.startedAt - b.startedAt).at(-1);
   if (!prev) return false;
   if (prev.gymId === 'travel') return true;
@@ -633,6 +633,16 @@ export function buildPlan(state: AppState, session: SessionLog): PlanItem[] {
     const rirExtra = ready !== null && ready < 75 ? 1 : 0;
 
     const usesWeight = equip !== 'bodyweight';
+    // Technique session (20 Dec 2026): about 60% of the weights, rounded down; no warm-up sets needed.
+    if (session.technique && usesWeight) {
+      targets = targets.map(t => {
+        if (t.weight === null) return t;
+        const raw = t.weight * 0.6;
+        const w = roundDown(raw, equip, gym, ex);
+        return { ...t, weight: Math.abs(w - raw) < 1e-6 ? Math.floor(raw / 2.5) * 2.5 : w };
+      });
+      reason = 'Technique session: about 60%, smooth reps, 4+ in reserve';
+    }
     let setup: PlanItem['setup'];
     if (equip === 'machine' && gridStep(equip, gym, ex) === null) setup = 'machine';
     else if ((equip === 'barbell' || equip === 'barbell_heavy') && gym.smallestPlate === null) setup = 'plate';
@@ -644,7 +654,7 @@ export function buildPlan(state: AppState, session: SessionLog): PlanItem[] {
     const rampable = usesWeight && top !== null && !item.warmup && equip !== 'kettlebell' && equip !== 'added'
       // Block 2 (16 Dec 2026): warm-up sets on the first lifts only, to keep the session near an hour.
       && (program.rampLimit === undefined || rampedSoFar < program.rampLimit);
-    const ramp = !rampable ? [] : rampSets(top, isMain ? (mainLiftsSoFar === 0 ? 'first' : 'main') : 'other', ctx());
+    const ramp = !rampable || session.technique ? [] : rampSets(top, isMain ? (mainLiftsSoFar === 0 ? 'first' : 'main') : 'other', ctx());
     if (isMain && usesWeight) mainLiftsSoFar++;
     if (ramp.length) rampedSoFar++;
     return {

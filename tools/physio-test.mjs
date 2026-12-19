@@ -39,7 +39,7 @@ async function fresh(date, spec, extra) {
   if (spec) { await page.evaluate(seed, spec); await wait(300); }
   if (extra) { await page.evaluate(extra); await wait(300); }
   if (spec || extra) { await wait(400); await page.goto(url, { waitUntil: 'networkidle0' }); await wait(300); }
-  const text = () => page.evaluate(() => document.body.innerText);
+  const text = () => page.evaluate(() => document.body.innerText.replace(/\n?▶ How to do it \(YouTube\)/g, ""));
   const click = async (label, nth = 0) => {
     const ok = await page.evaluate((label, nth) => { const b = [...document.querySelectorAll('button')].filter(b => b.textContent.trim().startsWith(label) || b.getAttribute('aria-label') === label)[nth]; if (!b) return false; b.click(); return true; }, label, nth);
     if (!ok) throw new Error(`No button "${label}" on: ${(await text()).slice(0, 400)}`);

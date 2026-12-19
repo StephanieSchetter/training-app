@@ -17,7 +17,7 @@ interface TopSet { date: string; gymId: string; weight: number | null; reps: num
 /** One row per real session that included the lift: its top set, plus total reps. Ramp-ups, deloads and practice excluded. */
 function topSets(state: AppState, exId: string): TopSet[] {
   return state.sessions
-    .filter(s => !s.practice && s.week !== deloadWeekOf(state.program))
+    .filter(s => !s.practice && !s.technique && s.week !== deloadWeekOf(state.program))
     .sort((a, b) => a.startedAt - b.startedAt)
     .flatMap(s => {
       const sets = state.sets.filter(x => x.sessionId === s.id && x.exId === exId && !x.rampUp && !x.extra);
@@ -92,7 +92,7 @@ export function liftChart(state: AppState, exId: string): LiftChart {
 export function heldSince(state: AppState, exId: string): string | null {
   const isMain = Object.values(state.program!.sessions).flatMap(s => s.items).some(i => i.ex === exId && i.scheme.t === 'rpt');
   if (!isMain) return null;
-  const last = state.sessions.filter(s => !s.practice && state.sets.some(x => x.sessionId === s.id && x.exId === exId && !x.rampUp && !x.extra)).sort((a, b) => a.startedAt - b.startedAt).at(-1);
+  const last = state.sessions.filter(s => !s.practice && !s.technique && state.sets.some(x => x.sessionId === s.id && x.exId === exId && !x.rampUp && !x.extra)).sort((a, b) => a.startedAt - b.startedAt).at(-1);
   const c = last && state.checkins.find(x => x.sessionId === last.id);
   return c && (c.knee === 'worse' || c.back === 'worse') ? c.date : null;
 }

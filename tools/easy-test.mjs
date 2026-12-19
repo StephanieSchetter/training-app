@@ -12,7 +12,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 const results = [];
 const check = (name, pass, detail) => { results.push(pass); console.log(`${pass ? 'PASS' : 'FAIL'}  ${name}${detail ? '  — ' + String(detail).replace(/\s+/g, ' ').slice(0, 160) : ''}`); };
 const URL = 'http://localhost:5173/?local&nocatchup&today=2026-11-09';
-const text = () => page.evaluate(() => document.body.innerText);
+const text = () => page.evaluate(() => document.body.innerText.replace(/\n?▶ How to do it \(YouTube\)/g, ""));
 const click = async label => { await page.evaluate(label => [...document.querySelectorAll('button')].find(b => b.textContent.trim().startsWith(label)).click(), label); await wait(250); };
 // Adds finished easy runs at a speed with a matching watch activity at the given average heart rates.
 const addRuns = (speed, hrs, startDay) => page.evaluate((speed, hrs, startDay) => window.__dev.update(s => {

@@ -55,7 +55,7 @@ const seed = () => window.__dev.update(s => {
   const page = await ctx.newPage();
   await page.setViewport({ width: 384, height: 824, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
   page.on('pageerror', e => console.log('PAGE ERROR', e.message));
-  const text = () => page.evaluate(() => document.body.innerText);
+  const text = () => page.evaluate(() => document.body.innerText.replace(/\n?▶ How to do it \(YouTube\)/g, ""));
   const click = async (label, nth = 0) => {
     const ok = await page.evaluate((label, nth) => { const b = [...document.querySelectorAll('button')].filter(b => b.textContent.trim().startsWith(label) || b.getAttribute('aria-label') === label)[nth]; if (!b) return false; b.click(); return true; }, label, nth);
     if (!ok) throw new Error(`No button "${label}" on: ${(await text()).slice(0, 300)}`);
@@ -124,7 +124,7 @@ const seed = () => window.__dev.update(s => {
   const page = await ctx.newPage();
   await page.setViewport({ width: 1366, height: 900 });
   page.on('pageerror', e => console.log('PAGE ERROR', e.message));
-  const text = () => page.evaluate(() => document.body.innerText);
+  const text = () => page.evaluate(() => document.body.innerText.replace(/\n?▶ How to do it \(YouTube\)/g, ""));
   await page.goto('http://localhost:5173/?local&nocatchup&today=2026-10-13', { waitUntil: 'networkidle0' });
   await page.evaluate(seed); await wait(600);
   await page.goto('http://localhost:5173/?local&nocatchup&today=2026-10-13', { waitUntil: 'networkidle0' }); await wait(300);

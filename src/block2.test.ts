@@ -183,3 +183,18 @@ describe('starting early and easy runs by time (20 Dec 2026)', () => {
     expect(nextEarly(s, '2026-12-20')).toBeUndefined();
   });
 });
+
+describe('technique session (20 Dec 2026)', () => {
+  it('shows about 60% with no warm-up sets, and the next session ignores it and starts 10% under', () => {
+    const s = state([before]);
+    const now = { ...session(s, 'gymB', 1, 'adelaide', '2026-12-20'), technique: true };
+    const bench = buildPlan(s, now).find(p => p.ex === 'db_bench')!;
+    expect(bench.targets[0].weight).toBe(17.5);
+    expect(bench.ramp).toEqual([]);
+    expect(bench.reason).toMatch(/Technique/);
+    const s2 = state([before, { date: '2026-12-20', gymId: 'adelaide', type: 'gymB', week: 1, sets: [['db_bench', 17.5, 6], ['db_bench', 15, 8], ['db_bench', 12.5, 10]] }]);
+    s2.sessions.at(-1)!.technique = true;
+    const next = buildPlan(s2, session(s2, 'gymB', 2, 'adelaide', '2026-12-27')).find(p => p.ex === 'db_bench')!;
+    expect(next.targets[0]).toEqual({ weight: 32.5, reps: 6 });
+  });
+});

@@ -25,7 +25,7 @@ async function fresh(date, { catchUp = false, setup } = {}) {
   await wait(200);
   if (setup) { await page.evaluate(setup, date); await wait(700); }
   if (setup || catchUp) { await page.goto(url, { waitUntil: 'networkidle0' }); await wait(300); }
-  const text = () => page.evaluate(() => document.body.innerText);
+  const text = () => page.evaluate(() => document.body.innerText.replace(/\n?▶ How to do it \(YouTube\)/g, ""));
   const click = async (label, nth = 0) => {
     const ok = await page.evaluate((label, nth) => {
       const b = [...document.querySelectorAll('button')].filter(b => b.textContent.trim().startsWith(label) || b.getAttribute('aria-label') === label)[nth];

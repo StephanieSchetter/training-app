@@ -14,7 +14,7 @@ page.on('pageerror', e => console.log('PAGE ERROR', e.message));
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const results = [];
 const check = (name, pass, detail) => { results.push(pass); console.log(`${pass ? 'PASS' : 'FAIL'}  ${name}${detail ? '  — ' + String(detail).replace(/\s+/g, ' ').slice(0, 140) : ''}`); };
-const text = () => page.evaluate(() => document.body.innerText);
+const text = () => page.evaluate(() => document.body.innerText.replace(/\n?▶ How to do it \(YouTube\)/g, ""));
 const shot = name => wait(250).then(() => page.screenshot({ path: join(out, `settings-${name}.png`) }));
 const click = async (label, nth = 0) => {
   const ok = await page.evaluate((label, nth) => {

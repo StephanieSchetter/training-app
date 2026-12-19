@@ -161,6 +161,14 @@ export function GymSession({ sessionId }: { sessionId: string }) {
               x.warmupOnly = accepted && readinessSuggestion(score, session.type as SessionType).replaceWith === 'warmup-and-stretch' ? true : undefined;
             })} />
 
+          <h2>Technique session</h2>
+          <div className="card">
+            <button className={'btn' + (session.technique ? ' on' : '')} aria-pressed={!!session.technique}
+              onClick={() => write('sessions', session.id, s => { const x = s.sessions.find(z => z.id === session.id)!; x.technique = !x.technique || undefined; })}>
+              {session.technique ? 'Technique session ✓' : 'Make this a technique session'}</button>
+            <div className="muted small">Light weights (about 60%), smooth reps, 4+ in reserve. The app leaves this session out when it works out your next weights. You can also switch it on or off during the session.</div>
+          </div>
+
           {swapped.length + dropped.length > 0 && (
             <>
               <h2>Swaps at this gym</h2>
@@ -389,6 +397,7 @@ function Lifts({ state, session, sets, plan, title, closeBtn, onFinish }: {
 
         <div className="actions">
           <button onClick={() => setPanel('swap')}><Icon name="swap" /><span>Swap</span></button>
+          <button className={session.technique ? 'on' : ''} aria-pressed={!!session.technique} onClick={() => patchSession(x => { x.technique = !x.technique || undefined; })}><Icon name="bar" /><span>{session.technique ? 'Technique ✓' : 'Technique'}</span></button>
           <button className={session.badDay ? 'on' : ''} aria-pressed={!!session.badDay} onClick={() => patchSession(x => { x.badDay = !x.badDay; })}><Icon name="flag" /><span>{session.badDay ? 'Bad day ✓' : 'Bad day'}</span></button>
           <button className={session.notes ? 'on' : ''} onClick={() => { setNote(session.notes ?? ''); setPanel('note'); }}><Icon name="note" /><span>Note</span></button>
           <button onClick={() => setPanel('rest')}><Icon name="clock" /><span>Rest {clock(item.rest)}</span></button>

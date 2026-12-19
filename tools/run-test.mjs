@@ -14,7 +14,7 @@ page.on('pageerror', e => console.log('PAGE ERROR', e.message));
 
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const on = async date => { await page.goto(`http://localhost:5173/?local&practice&nocatchup&today=${date}`, { waitUntil: 'networkidle0' }); await wait(200); };
-const text = () => page.evaluate(() => document.body.innerText);
+const text = () => page.evaluate(() => document.body.innerText.replace(/\n?▶ How to do it \(YouTube\)/g, ""));
 const shot = name => wait(300).then(() => page.screenshot({ path: join(out, `run-${name}.png`) }));
 const click = async (label, nth = 0) => {
   const ok = await page.evaluate((label, nth) => {

@@ -119,7 +119,7 @@ button:disabled { opacity: .4; cursor: default; }
 .setrow.cur { color: var(--text); font-weight: 700; } .setrow.cur .circle { border-color: var(--text); }
 .done-card { flex-direction: row; align-items: center; }
 .big-ok { width: 52px; height: 52px; border-radius: 50%; background: var(--accent-soft); display: grid; place-items: center; flex: none; }
-.actions { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 4px; }
+.actions { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 4px; }
 .actions button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 64px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); font-size: 12px; font-weight: 600; color: var(--muted); padding: 6px 2px; }
 .actions button.on { color: var(--warn); background: var(--warn-soft); border-color: transparent; }
 .q { font-size: 20px; font-weight: 700; line-height: 1.25; }

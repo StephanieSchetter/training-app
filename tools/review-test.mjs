@@ -15,7 +15,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 const results = [];
 const check = (name, pass, detail) => { results.push(pass); console.log(`${pass ? 'PASS' : 'FAIL'}  ${name}${detail ? '  — ' + String(detail).replace(/\s+/g, ' ').slice(0, 220) : ''}`); };
 // Previews list ramp-up sets under each lift (14 Oct 2026); these checks read the working weights, so drop those lines.
-const text = () => page.evaluate(() => document.body.innerText.replace(/\nWarm-up sets: [^\n]*/g, ''));
+const text = () => page.evaluate(() => document.body.innerText.replace(/\nWarm-up sets: [^\n]*/g, '').replace(/\n?▶ How to do it \(YouTube\)/g, ""));
 const shot = async name => { if (out) { await wait(300); await page.screenshot({ path: join(out, `stack-${name}.png`) }); } };
 const click = async (label, nth = 0) => {
   const ok = await page.evaluate((label, nth) => {
