@@ -4,6 +4,7 @@ import { autoSwaps, buildPlan } from './plan';
 import { buildSchedule } from './engine/schedule';
 import { buildRun } from './runplan';
 import type { AppState, Program, SessionLog, SetLog } from './store';
+import { bringForward, nextEarly } from './store';
 
 const gym = (id: string, step = 2.5) => ({ id, name: id, dumbbellStep: step, smallestPlate: 1.25, kettlebells: [], machineSteps: { leg_extension: 2.5 } });
 const st = (sets: number, a: number, b: number) => ({ t: 'straight' as const, sets, range: [a, b] as [number, number] });
@@ -160,5 +161,25 @@ describe('where Brad says he is training (17 Dec 2026)', () => {
     expect(backFromAway(s2, session(s2, 'gymB', 3, 'adelaide', '2026-11-26'))).toBe(false);
     // More than 10 days since the last time: back from away.
     expect(backFromAway(s2, session(s2, 'gymB', 3, 'adelaide', '2026-12-01'))).toBe(true);
+  });
+});
+
+describe('starting early and easy runs by time (20 Dec 2026)', () => {
+  it('an easy run in the threshold slot is set in minutes at the easy speed', () => {
+    const p = { ...program, running: { incline: '1%', speeds: { intervals: 13, threshold: 12.3, recovery: 7, thresholdRecovery: 7, strides: 15.5, strideRecovery: 9, cooldown: 8.5 }, weeks: { '1': { easy: { min: 30, speed: 10 }, intervals: { easyMin: 25 }, threshold: { easyMin: 25 } } } } } as Program;
+    const run = buildRun(p, 1, 'threshold', { easy: 9.8 } as never)!;
+    expect(run.title).toBe('Easy Run');
+    expect(run.summary).toMatch(/^25 min at 9.8 km\/h/);
+  });
+
+  it('the next session can start today: it and every later one come forward, and the block starts today', () => {
+    const s = { program: structuredClone({ ...program, restarts: [{ ex: 'side_plank', from: '2026-12-21' }] }), schedule: buildSchedule('2026-12-21', 2, program.order, 1000), days: {} } as unknown as AppState;
+    expect(nextEarly(s, '2026-12-20')?.idx).toBe(1000);
+    bringForward(s, 1000, '2026-12-20');
+    expect(s.schedule.slice(0, 3).map(x => x.date)).toEqual(['2026-12-20', '2026-12-21', '2026-12-22']);
+    expect(s.program!.start).toBe('2026-12-20');
+    expect(s.program!.restarts![0].from).toBe('2026-12-20');
+    // Something still open today: nothing later can be started early.
+    expect(nextEarly(s, '2026-12-20')).toBeUndefined();
   });
 });

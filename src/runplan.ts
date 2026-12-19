@@ -42,7 +42,7 @@ export function buildRun(program: Program, week: number, type: RunType, speeds?:
   }
   w.easy.speed = r1(w.easy.speed + d);
   if ('easyKm' in w.threshold) w.threshold.speed = r1(w.threshold.speed + d);
-  else if (adjust?.fewerReps) w.threshold.reps = Math.max(1, w.threshold.reps - adjust.fewerReps);
+  else if (adjust?.fewerReps && 'reps' in w.threshold) w.threshold.reps = Math.max(1, w.threshold.reps - adjust.fewerReps);
 
   // Brad's own routine (24 Nov 2026): the warm-up and the final jog both climb 0.1 km/h every 20 seconds.
   const warm: RunSection = { title: 'Warm-up', lines: [
@@ -111,7 +111,10 @@ export function buildRun(program: Program, week: number, type: RunType, speeds?:
     }
   } else {
     const th = w.threshold;
-    if ('easyKm' in th) {
+    if ('easyMin' in th) {
+      // Easy runs are all set by time (Brad, 20 Dec 2026), at the easy run's speed.
+      easyRun(`${th.easyMin} min`, kmFor(th.easyMin, w.easy.speed), w.easy.speed, th.strides, th.easyMin);
+    } else if ('easyKm' in th) {
       easyRun(`${th.easyKm} km`, th.easyKm, th.speed, th.strides);
     } else {
       title = 'Threshold Run';

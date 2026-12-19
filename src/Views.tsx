@@ -3,13 +3,14 @@ import { useRef, useState } from 'react';
 import { addDays, isGym, Slot } from './engine/schedule';
 import { matchActivity, matchRepLaps, Rep } from './engine/garmin';
 import { runDebrief } from './coach';
+import { dailyChecks } from './daily';
 import { DebriefCard } from './CoachCards';
 import { schemeText, VideoLink } from './Gym';
 import { ReadinessCard } from './Gym';
 import { applyDoubleUp, heavyBeforeIntervals, shiftFrom, travelOptions } from './engine/schedule';
 import { autoSwaps, buildPlan, leftOut, leftOutWhy } from './plan';
 import { buildRun, runAdjustFor } from './runplan';
-import { AppState, currentSpeeds, gymForDate, MOBILITY, RunType, SessionLog, sessionName, sessionShort, SHIFTS, today, update, VIEW_ONLY } from './store';
+import { AppState, currentSpeeds, gymForDate, MOBILITY, RunType, SessionLog, sessionName, sessionShort, SHIFTS, today, update, VIEW_ONLY, bringForward, nextEarly } from './store';
 import { AppBar, Dock, Icon, Sheet } from './ui';
 
 /** Session names follow the program (block 2 renamed the gym days Lower 1, Upper 1, Lower 2, Upper 2). */
@@ -85,6 +86,11 @@ export function SessionView({ state, target, onBack, onStart, onStartRun }: {
   const t = today();
   const back = <button className="icon-btn" aria-label="Back" onClick={onBack}><Icon name="left" /></button>;
   const when = date === t ? 'Today' : date < t ? 'Past session' : 'Upcoming';
+  // Start early (20 Dec 2026): the next session can be done today; everything after it comes forward.
+  const early = !VIEW_ONLY && slot && !logged && nextEarly(state, t)?.idx === slot.idx;
+  const daysEarly = early ? Math.round((Date.parse(date) - Date.parse(t)) / 86400000) : 0;
+  const earlyNote = early && <div className="card muted">Feeling ready? You can start this today. Every session after it comes forward {daysEarly === 1 ? 'a day' : `${daysEarly} days`}, so your rest days stay the same.</div>;
+  const goEarly = () => { update(s => bringForward(s, slot!.idx, t)); dailyChecks(); return { ...slot!, date: t }; };
 
   if (!isGym(type as Slot['type'])) {
     // Today only: Garmin readiness can suggest an easier version; the preview follows the choice.
@@ -157,11 +163,12 @@ export function SessionView({ state, target, onBack, onStart, onStartRun }: {
               ))}
               {run.asks && <p className="lead">Press lap on your watch for each rep.</p>}
               {date > t && run.asks && <p className="lead small">Speeds shown are your current ones. They move up or down after each run's "1 more rep?" answer.</p>}
-              {date > t && <div className="card muted">This is a preview. The Start button appears here on {niceDate(date, true)}.</div>}
+              {date > t && (early ? earlyNote : <div className="card muted">This is a preview. The Start button appears here on {niceDate(date, true)}.</div>)}
             </>
           )}
         </main>
         {run && slot && date === t && !slot.done && !VIEW_ONLY && <Dock><button className="btn primary" onClick={() => onStartRun(slot, score !== null && runChoice !== null && !run.timeTrial ? { score, accepted: runChoice } : undefined)}>{run.timeTrial ? 'Enter my time' : 'Start this run'}</button></Dock>}
+        {run && early && <Dock><button className="btn primary" onClick={() => onStartRun(goEarly())}>{run.timeTrial ? 'Do it today' : 'Start this run today'}</button></Dock>}
       </div>
     );
   }
@@ -187,7 +194,7 @@ export function SessionView({ state, target, onBack, onStart, onStartRun }: {
         </div>
         {!logged && <p className="lead">{program.weekNotes[week]}{program.sessions[type].note ? ` ${program.sessions[type].note}` : ''}</p>}
         {!logged && date > t && <p className="lead small">Weights shown are based on what you've logged so far. They update after each session.</p>}
-        {!logged && date > t && <div className="card muted">This is a preview. The Start button appears here on {niceDate(date, true)}.</div>}
+        {!logged && date > t && (early ? earlyNote : <div className="card muted">This is a preview. The Start button appears here on {niceDate(date, true)}.</div>)}
         {logged?.badDay && <div className="card warn-card"><Icon name="flag" /> Flagged as a bad day.</div>}
 
         <h2>{logged ? 'What you did' : 'The plan'}</h2>
@@ -225,6 +232,7 @@ export function SessionView({ state, target, onBack, onStart, onStartRun }: {
         )}
       </main>
       {canStart && <Dock><button className="btn primary" onClick={() => onStart(slot!)}>Start this session</button></Dock>}
+      {early && <Dock><button className="btn primary" onClick={() => onStart(goEarly())}>Start this session today</button></Dock>}
       {inProgress && <Dock><button className="btn primary" onClick={() => update(s => { s.activeSessionId = logged!.id; })}>Resume this session</button></Dock>}
     </div>
   );

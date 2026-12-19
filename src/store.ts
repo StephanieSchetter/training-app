@@ -2,7 +2,7 @@
 import { get, set } from 'idb-keyval';
 import { useSyncExternalStore } from 'react';
 import type { Equip, GymProfile } from './engine/weights';
-import { applyDoubleUp, BLOCK1_ORDER, buildSchedule, SessionType, Slot } from './engine/schedule';
+import { applyDoubleUp, BLOCK1_ORDER, buildSchedule, SessionType, shiftFrom, Slot } from './engine/schedule';
 
 export type Scheme =
   | { t: 'rpt'; reps: number[] }
@@ -88,7 +88,7 @@ export interface RunWeek {
   /** easyAfterMin: easy running at the week's easy speed between the main set and the cool-down. */
   /** easyMin: an easy run in the intervals slot (block 2's first weeks back: easy running only). */
   intervals: { reps: number; km: number; recMin: number; note?: string; easyAfterMin?: number } | { timeTrial: true } | { easyMin: number; strides?: boolean };
-  threshold: { reps: number; min: number; recMin?: number; easyAfterMin?: number } | { easyKm: number; speed: number; strides?: boolean };
+  threshold: { reps: number; min: number; recMin?: number; easyAfterMin?: number } | { easyKm: number; speed: number; strides?: boolean } | { easyMin: number; strides?: boolean };
 }
 export interface RunningPlan {
   incline: string;
@@ -295,6 +295,28 @@ export function tidyProgram(p: Program): Program {
 export function setProgram(s: AppState, p: Program) {
   if (s.schedule.length && s.program?.block === p.block) s.program = tidyProgram(p);
   else loadProgram(s, p);
+}
+
+/** The next session, when it is on a later day and nothing is still open before it: the one that can be started early. */
+export function nextEarly(s: AppState, t: string): Slot | undefined {
+  const next = s.schedule.filter(x => !x.done && !x.skipped && x.date >= t)
+    .sort((a, b) => a.date.localeCompare(b.date) || a.order - b.order)[0];
+  const pending = s.schedule.some(x => !x.done && !x.skipped && x.date <= t);
+  return next && next.date > t && !pending ? next : undefined;
+}
+
+/** Start early (Brad, 20 Dec 2026): the session moves to today and every later session comes forward by the same
+ *  number of days, so the rest days between them stay. Before a block has begun, the block starts today instead. */
+export function bringForward(s: AppState, slotIdx: number, t: string) {
+  const slot = s.schedule.find(x => x.idx === slotIdx);
+  if (!slot || slot.date <= t) return;
+  const gap = Math.round((Date.parse(slot.date) - Date.parse(t)) / 86400000);
+  s.schedule = shiftFrom(s.schedule, slot.date, -gap);
+  const p = s.program;
+  if (p && t < p.start) {
+    for (const r of p.restarts ?? []) if (r.from === p.start) r.from = t;
+    p.start = t;
+  }
 }
 
 export function loadProgram(s: AppState, p: Program) {
